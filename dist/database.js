@@ -36,11 +36,12 @@ function chooseFilter(i){
   document.querySelectorAll('.dbFilters button').forEach((el,j)=>{el.classList.toggle('primary',i===j);el.setAttribute('aria-pressed',String(i===j))})
   lookupFoods()
 }
-function lookupFoods(){
+function lookupFoods(relatedLimit=10){
   const seq=++foodSeq
   clearTimeout(foodDelay)
   if(!$('#database')||typeof fetch==='undefined')return
-  const job={seq,q:foodAmount().text,filter:foodFilter,limit:foodLimit}
+  const q=foodAmount().text
+  const job={seq,q,relatedLimit,relatedQuery:S.directOnly?'':menuSearch(q).relatedQuery,filter:foodFilter,limit:foodLimit}
   foodDelay=setTimeout(()=>{
     if(!foodQuery){
       try{
@@ -53,16 +54,24 @@ function lookupFoods(){
     foodQuery(job)
   },100)
 }
-function showFoods({seq,total,rows,ready,unavailable}){
+function showFoods({seq,total,rows,related=[],relatedTotal=0,ready,unavailable}){
   if(seq!==foodSeq||!$('#database'))return
-  dbResults=rows.map(usdaFood)
+  const combined=rows.concat(related)
+  dbResults=combined.map(usdaFood)
   if(total&&ready===2&&!$('#estimateOption'))$('#database').insertAdjacentHTML('afterbegin','<div id="estimateOption">'+B(icon('meal')+'Estimate from ingredients','estimateMeal()','textButton')+B('Use ChatGPT','chatEstimate()','textButton')+'</div>')
   if(!total)$('#estimateOption')?.remove()
   $('#foodCount').textContent=total?total.toLocaleString()+' results':''
   const status=ready<2?'<p>Loading more foods…</p>':unavailable.length?'<p>Some foods could not load.</p>'+B('Retry','foodQuery=null;lookupFoods()'):''
-  $('#foodsFound').innerHTML=(total?'<div class="menuList">'+dbResults.map((x,i)=>
-    B('<span><strong>'+esc(rows[i][0])+'</strong><small>'+esc(x.maker||'Estimate')+' · '+(x.s===1?'':x.s+' × ')+esc(x.u)+'</small>'+
+  const list=(from,to)=>'<div class="menuList">'+dbResults.slice(from,to).map((x,j)=>{
+    const i=from+j
+    return B('<span><strong>'+esc(combined[i][0])+'</strong><small>'+esc(x.maker||'Estimate')+' · '+(x.s===1?'':x.s+' × ')+esc(x.u)+'</small>'+
     '<span class="macros">'+fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g protein</span></span><span class="score">'+ctp(x.c,x.p)+(x.p?'<small>CTP</small>':'')+'</span>',
-    'chooseDatabase('+i+')','menuRow')).join('')+'</div>'+
-    (total>foodLimit?B('Show more foods','foodLimit+=20;lookupFoods()','wide'):''):ready===2?'<p>No matching USDA foods.</p>'+B(icon('meal')+'Estimate from ingredients','estimateMeal()','wide primary')+B('Estimate with ChatGPT','chatEstimate()','wide')+B('Enter nutrition','edit({n:query})','wide'):'')+status
+    'chooseDatabase('+i+')','menuRow')
+  }).join('')+'</div>'
+  const neighbors=related.length&&!S.directOnly?'<div class="similarFoods"><h3>Similar USDA foods · '+relatedTotal.toLocaleString()+'</h3><small>Other recipes and brands. Check the item and portion before logging.</small>'+
+    list(rows.length,combined.length)+(relatedTotal>related.length?B('More similar foods','lookupFoods('+(related.length+20)+')','wide'):'')+'</div>':''
+  // Keep estimate controls first for unrecognized multi-ingredient recipes.
+  const early=neighbors&&menuSearch(foodAmount().text).requestedBrand
+  $('#foodsFound').innerHTML=(total?list(0,rows.length)+
+    (total>foodLimit?B('Show more foods','foodLimit+=20;lookupFoods('+Math.max(related.length,10)+')','wide'):''):ready===2?'<p>No direct USDA match.</p>'+(early?neighbors:'')+B(icon('meal')+'Estimate from ingredients','estimateMeal()','wide primary')+B('Estimate with ChatGPT','chatEstimate()','wide')+(early?'':neighbors)+B('Enter nutrition','edit({n:query})','wide'):'')+(!total&&ready===2?'':neighbors)+status
 }

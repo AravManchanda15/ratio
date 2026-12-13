@@ -34,6 +34,33 @@ for (const [q,n] of [['sweetgreens',48],['sweet greens',48],['sweetgreen harvest
 for (const q of ['cfa 3 nuggets','cfa 2 nuggets','🍔','ハンバーグ','!!!']){
   query(q);assert.equal(all('.menuRow').length,0,q)
 }
+// Restaurant spelling, word order and source separation
+for(const q of ['Taco Bell quesorito','TacoBell Quesarito','Quesorito Taco Bell','quesorito','queso rito','tacobellquesorito','taco bel quesorito','quesarito']){
+  match(q,3)
+  assert.deepEqual(all('#results > .menuList .menuRow strong').map(x=>x.textContent),['Chicken Quesarito','Steak Quesarito','Beef Quesarito'])
+  assert.equal($('#query').value,q)
+  assert.equal(w.menuSearch(q).relatedQuery,'quesarito')
+}
+query('Taco Bell quesorito')
+assert.match($('.note[role=status]').textContent,/quesorito → quesarito/)
+assert.match($('.relatedMenus').textContent,/Other dishes at Taco Bell/)
+assert.match(all('.relatedMenus')[1].textContent,/Other restaurants.*Chick-fil-A/)
+const more=$('.relatedMenus details')
+more.open=true
+more.dispatchEvent(new w.Event('toggle'))
+assert.ok(more.querySelectorAll('.menuRow').length>1)
+all('.relatedMenus')[1].querySelector('button').click()
+assert.match($('#n').value,/Chick-fil-A .*Burrito/)
+$('dialog').close()
+match('Taco Bell quesorito double beef',1)
+assert.match($('.menuRow').textContent,/Beef Quesarito \+/)
+assert.equal($('.relatedMenus'),null)
+for(const q of ['Taco Bell quesorito vegan','quesorito double turkey','Taco Bell quesorito no cheese']){
+  query(q);assert.equal(all('.menuRow').length,0,q)
+}
+match('sweetgreen harvset bowl',1)
+match('chiken quesarito',1)
+match('beef taco bell quesorito',1)
 query('chicken')
 assert.match($('#results h3').textContent,/Common foods/)
 query('cfa iced coffee')

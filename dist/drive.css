@@ -26,3 +26,19 @@
 #game .row{gap:6px;font-size:14px}
 
 #mast .checkFood{margin-left:auto;margin-right:8px;background:none;font-size:14px;gap:6px;padding:0 8px}
+#game .split button{padding:8px 2px;font-size:clamp(12px,3.5vw,14px)}
+#game .seasonCard{background:radial-gradient(ellipse at top right,#24463d,transparent 75%),var(--card);padding:20px}
+#game .seasonCard .tag{color:var(--a)}
+#game .seasonCard select{width:100%;margin:6px 0}
+#game .recordStrip{display:flex;gap:4px;margin:18px 0 8px}
+#game .recordStrip i{flex:1;height:7px;background:#ffffff20;border-radius:4px}
+#game .recordStrip .W{background:var(--a)}
+#game .recordStrip .L{background:#ff9794}
+#game .recordStrip .T{background:#f9ce78}
+#seasonHub details{border-bottom:1px solid var(--line);padding:6px 0}
+#seasonHub summary{padding:15px 0}
+#seasonHub details .row{padding:7px 0}
+#seasonHub details strong{font-size:14px;text-align:right}
+#seasonPlay .row b{font-size:24px;flex-shrink:0}
+#seasonPlay #field{height:80px}
+#seasonPlay #field b{transition:left .28s ease-out}

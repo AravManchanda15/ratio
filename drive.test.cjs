@@ -6,7 +6,7 @@ const clickTab=i=>w.document.querySelectorAll('nav button')[i].click()
 clickTab(4)
 assert.equal(w.document.querySelector('nav [aria-current]').textContent,'Drive')
 assert.ok(w.document.querySelector('script[src="bank.js"]'))
-for(const f of ['bank.js','perks.js','drive.js']){
+for(const f of ['bank.js','perks.js','fixtures.js','franchise.js','drive.js']){
  const script=w.document.createElement('script')
  script.textContent=read(f)
  w.document.head.append(script)

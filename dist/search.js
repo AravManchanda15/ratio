@@ -31,28 +31,153 @@ const catalog = brands.flatMap(brand=>{
 })
 let query='',category='',sortBy=0,limit=30
 const sorts=['Menu order','Lowest CTP','Most protein','Fewest kcal']
-function matchMenu(q,cat,order){
-  const literal=normalize(q)
-  if(/double|extra/.test(literal)){
-    const exact=catalog.filter(x=>(!cat||x.category===cat)&&[normalize(x.title),normalize(x.n)].includes(literal))
-    if(exact.length)return exact
+// Keep the original query for USDA and saved foods. Only offer a spelling
+// suggestion when exactly one menu term is a single edit away.
+const menuWords=new Set(catalog.flatMap(x=>x.terms.split(' ')))
+const menuTitles=new Map(catalog.map(x=>[x,keywords(x.title)]))
+const brandKeys=brands.map(b=>[b,compact(b)])
+function oneEdit(a,b){
+  if(Math.abs(a.length-b.length)>1)return false
+  if(a.length>b.length)return oneEdit(b,a)
+  let i=0
+  while(i<a.length&&a[i]===b[i])i++
+  if(a.length!==b.length)return a.slice(i)===b.slice(i+1)
+  return a.slice(i+1)===b.slice(i+1)||
+    (a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))
+}
+function spelling(w){
+  if(!/^[a-z]{5,24}$/.test(w)||menuWords.has(w))return ''
+  let suggestion=''
+  for(const term of menuWords){
+    if(term.length<5||!oneEdit(w,term))continue
+    if(suggestion)return ''
+    suggestion=term
   }
-  const {base,request}=extraRequest(q)
-  const needle=keywords(base||q)
-  if(!needle&&!request)return []
-  let brand, dish=needle
-  for(const b of brands){
-    const options=[keywords(b),compact(b),...(aliases[b]||'').split(' ').filter(Boolean)]
-    const key=options.find(k=>(' '+needle+' ').includes(' '+k+' '))
-    if(key){
-      brand=b
-      dish=(' '+needle+' ').replace(' '+key+' ',' ').trim()
-      break
+  return suggestion
+}
+function splitBrand(needle,corrections){
+  const words=needle.split(' ')
+  for(const [brand,key] of brandKeys){
+    const alias=(aliases[brand]||'').split(' ').filter(Boolean)
+    for(let i=0;i<words.length;i++){
+      if(alias.includes(words[i])){
+        words.splice(i,1)
+        return {brand,dish:words.join(' ')}
+      }
+      let joined=''
+      for(let j=i;j<words.length&&joined.length<key.length;j++){
+        joined+=words[j]
+        if(joined===key){
+          words.splice(i,j-i+1)
+          return {brand,dish:words.join(' ')}
+        }
+      }
     }
   }
-  if(request&&!base)dish=''
-  let found=catalog.filter(x=>(!cat||x.category===cat)&&((request&&!base)?true:brand?x.brand===brand&&(!dish||matches(x.terms,dish)):matches(normalize(x.brand)+' '+x.terms,needle)))
-  if(request)found=found.filter(x=>requestedProtein(x,request)).map(x=>({...x,request}))
+  for(const [brand,key] of brandKeys){
+    if(key.length<5)continue
+    for(let i=0;i<words.length;i++){
+      const w=words[i]
+      if(w.startsWith(key)||w.endsWith(key)){
+        words[i]=w.startsWith(key)?w.slice(key.length):w.slice(0,-key.length)
+        return {brand,dish:words.join(' ').trim()}
+      }
+      for(const count of [1,2]){
+        const part=words.slice(i,i+count).join('')
+        if(part.length>=5&&!menuWords.has(part)&&oneEdit(key,part)){
+          corrections.push(part+' → '+brand)
+          words.splice(i,count)
+          return {brand,dish:words.join(' ')}
+        }
+      }
+    }
+  }
+  return {dish:needle}
+}
+function suggestDish(dish,corrections){
+  const words=dish.split(' ')
+  for(let i=0;i<words.length;i++){
+    const joined=words[i]+(words[i+1]||'')
+    if(words[i+1]&&(!menuWords.has(words[i])||!menuWords.has(words[i+1]))){
+      const merged=menuWords.has(joined)?joined:spelling(joined)
+      if(merged){
+        corrections.push(words[i]+' '+words[i+1]+' → '+merged)
+        words.splice(i,2,merged)
+        continue
+      }
+    }
+    const corrected=spelling(words[i])
+    if(corrected){
+      corrections.push(words[i]+' → '+corrected)
+      words[i]=corrected
+    }
+  }
+  return words.join(' ')
+}
+function menuSearch(q){
+  const literal=normalize(q),corrections=[]
+  if(/double|extra/.test(literal)){
+    const exact=catalog.filter(x=>[normalize(x.title),normalize(x.n)].includes(literal))
+    if(exact.length)return {all:exact,priority:true,corrections}
+  }
+  const {base,request}=extraRequest(q)
+  const needle=keywords(base)
+  if(!needle&&(!request||base))return {all:[],corrections}
+  const {brand,dish}=splitBrand(needle,corrections)
+  const candidates=brand?catalog.filter(x=>x.brand===brand):catalog
+  const searchDish=text=>candidates.filter(x=>!text||matches(brand?x.terms:normalize(x.brand)+' '+x.terms,text))
+  let relatedQuery=dish,all=searchDish(dish)
+  if(!all.length&&dish.length<100){
+    const suggestion=suggestDish(dish,corrections)
+    if(suggestion!==dish){relatedQuery=suggestion;all=searchDish(suggestion)}
+  }
+  if(request)all=all.filter(x=>requestedProtein(x,request)).map(x=>({...x,request}))
+  const priority=brand||corrections.length||all.some(x=>compact(x.title)===compact(dish))||
+    (dish.length>=5&&all.length<=8&&all.some(x=>keywords(x.title).split(' ').includes(dish)))
+  return {all,priority,corrections,relatedQuery:request?'':relatedQuery,requestedBrand:brand}
+}
+// Keep related dishes clearly separated from direct matches. Preserve
+// quantities, diet terms and customizations instead of quietly omitting them.
+const dishFamilies={
+  quesarito:['burrito','quesadilla'],crunchwrap:['wrap','burrito'],quesadilla:['burrito'],
+  burrito:['quesadilla','wrap'],cheeseburger:['burger'],burger:['cheeseburger','hamburger'],
+  nugget:['tender','strip'],tender:['nugget','strip'],sandwich:['sub','wrap'],wrap:['pita','sandwich']
+}
+let relatedGroups=[]
+function expandRelated(el,i){
+  if(!el.open||el.querySelector('.menuList')||!el.isConnected)return
+  el.insertAdjacentHTML('beforeend','<div class="menuList">'+relatedGroups[i].map(menuRow).join('')+'</div>')
+}
+function relatedMenus({all,relatedQuery:dish,requestedBrand}){
+  relatedGroups=[]
+  if(S.directOnly||!dish||dish.length<4||category||/\d|\b(no|without|vegan|vegetarian|gluten|free|diet|double|extra)\b/.test(dish))return ''
+  const terms=dish.split(' ')
+  const family=terms.find(w=>Object.hasOwn(dishFamilies,w))
+  if(!family&&!requestedBrand)return ''
+  const related=family?dishFamilies[family].map(w=>terms.map(t=>t===family?w:t).join(' ')):[]
+  const direct=new Set(all),brand=requestedBrand||all[0]?.brand
+  const others=[],similar=[]
+  for(const x of catalog){
+    if(direct.has(x))continue
+    const title=menuTitles.get(x)
+    const exact=requestedBrand&&matches(title,dish)
+    if(!exact&&!related.some(t=>matches(title,t)))continue
+    const group=x.brand===brand?similar:others
+    if(exact)group.unshift(x)
+    else group.push(x)
+  }
+  function group(name,items){
+    if(!items.length)return ''
+    if(sortBy)items=matchMenu('', '',sortBy,items)
+    const groupIndex=relatedGroups.push(items.slice(3))-1
+    return '<section class="relatedMenus"><h3>'+name+' · '+items.length+'</h3><div class="menuList">'+
+      items.slice(0,3).map(menuRow).join('')+'</div>'+
+      (items.length>3?'<details ontoggle="expandRelated(this,'+groupIndex+')"><summary>View '+(items.length-3)+' more</summary></details>':'')+'</section>'
+  }
+  return group(brand?'Other dishes at '+esc(brand):'Similar dishes',similar)+group(brand?'Other restaurants':'Related dishes',others)
+}
+function matchMenu(q,cat,order,all=menuSearch(q).all){
+  const found=all.filter(x=>!cat||x.category===cat)
   if(order){
     const score=x=>{
       const y=menuValues(x)
@@ -80,7 +205,7 @@ function search(){
     '<div id="results"></div><div id="packaged"></div>'
 }
 function newQuery(){
-  foodFilter='';foodLimit=10;query=V('query');category='';limit=30;sortBy=0
+  foodFilter='';foodLimit=10;query=V('query');category='';limit=30;sortBy=S.menuOrder||0
   find()
 }
 function brandSearch(i){
@@ -108,7 +233,7 @@ function find(){
     out.innerHTML='<div class="example">'+B(icon('bolt',15)+'Try “Crispy Rice Bowl double chicken”','tryExtra()','textButton')+'</div><h3>Restaurant menus</h3><small>3 official menus · 7 archives · 89,224 USDA foods</small><div class="rail">'+brands.map((b,i)=>B(esc(b)+'<small>'+ (menus[b].archive?'Estimate · Archive':menus[b].rows.length+' items · Official')+'</small>','brandSearch('+i+')','brand')).join('')+'</div>'+savedHTML+commonHTML
     return
   }
-  const all=matchMenu(query,'',0), hits=matchMenu(query,category,sortBy)
+  const result=menuSearch(query), {all,priority,corrections}=result, hits=matchMenu(query,category,sortBy,all)
   const cats=[...new Set(all.map(x=>x.category))]
   const brand=all[0]?.brand, single=brand&&all.every(x=>x.brand===brand)
   const meta=single?menus[brand]:null
@@ -116,6 +241,7 @@ function find(){
   if(all.length){
     html='<div class="heading"><h3>'+esc(single?brand:'Restaurant results')+' <small aria-live="polite">'+hits.length+'</small></h3>'+
       pick('order',sorts,sorts[sortBy],'sortBy=this.selectedIndex;limit=30;find()')+'</div>'
+    if(corrections.length)html+='<p class="note" role="status">Suggested matches · '+esc(corrections.join(' · '))+'</p>'
     if(single){
       html+='<div class="note"><a href="'+esc(meta.source)+'" target="_blank" rel="noopener noreferrer">'+(meta.archive?'Estimate · OpenIntro archive':'Official menu')+'</a>'+
         (brand==='Sweetgreen'?' &nbsp;·&nbsp; <a target="_blank" rel="noopener noreferrer" href="https://www.sweetgreen.com/nutrition/">Check your location</a>':'')+
@@ -130,10 +256,24 @@ function find(){
   const chipotle=needle==='chipotle'?'<p>Chipotle’s menu isn’t indexed yet. These are dishes from other restaurants. <a href="https://www.chipotle.com/nutrition-calculator" target="_blank" rel="noopener noreferrer">Chipotle calculator</a></p>':''
   const useDB=needle.length>=2&&typeof fetch==='function'&&!extraRequest(query).request
   const db=useDB?databaseHTML():''
-  const brandFirst=single&&keywords(query).includes(keywords(brand))
-  out.innerHTML=savedHTML+commonHTML+chipotle+(brandFirst?html+db:db+html)+
+  const alternatives=relatedMenus(result)
+  out.innerHTML=savedHTML+commonHTML+chipotle+(priority?html+alternatives+db:db+html+alternatives)+
     (!useDB&&!all.length&&!saved.length&&!common.length?'<section><strong>No local match</strong><p>Try a shorter name or enter the numbers from the restaurant’s guide.</p>'+B('Estimate from ingredients','estimateMeal()','wide primary')+B('Enter nutrition','edit({n:query})','wide')+'</section>':'')+
     '<div class="more">'+B('Search packaged foods','online()','wide')+'<small>Sends your search to Open Food Facts. Check the label before logging.</small></div>'
+  const groups=Array.from(out.querySelectorAll('.relatedMenus'))
+  if(groups.length){
+    const destinations=groups.map((el,i)=>[el,el.querySelector('h3').textContent.startsWith('Other restaurants')?'Other restaurants':'Similar menu items'])
+    if($('#database'))destinations.push([$('#database'),'USDA foods'])
+    const jumps=document.createElement('div')
+    jumps.className='rail searchJumps'
+    for(const [el,name] of destinations){
+      const button=document.createElement('button')
+      button.textContent=name+' ↓'
+      button.onclick=()=>{$('#query').blur();el.scrollIntoView({block:'start'})}
+      jumps.append(button)
+    }
+    out.prepend(jumps)
+  }
   lookupFoods()
   if($('#order'))$('#order').setAttribute('aria-label','Sort results')
   document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('primary'))))

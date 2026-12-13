@@ -10,10 +10,14 @@ let decks,pos,down,left,audible,plays,question,choices,lane,half,perks,scenario=
 const seen=bank.map((a,i)=>{
  try{return new Set(JSON.parse(sessionStorage.getItem('drive-v2-'+i)||'[]'))}catch{return new Set()}
 })
+function modeNav(active){
+ return '<h1>The Drive</h1><p class="tag">EXPERT · '+bank.flat().length.toLocaleString('en-US')+' QUESTIONS · 2010–24</p>'+
+ '<div class="split" role="group" aria-label="Game mode">'+['Practice','Regular','Franchise'].map((name,i)=>
+ '<button aria-pressed="'+(active===i)+'" class="'+(active===i?'primary':'')+'" onclick="'+['lobby(true)','lobby(false)','Franchise.open()'][i]+'">'+name+'</button>').join('')+'</div>'
+}
 function lobby(p=true){
  practice=p
- main.innerHTML='<h1>The Drive</h1><p class="tag">EXPERT · '+bank.flat().length.toLocaleString('en-US')+' QUESTIONS · 2010–24</p>'+
- '<div class="split"><button class="'+(p?'primary':'')+'" onclick="lobby(true)">Practice</button><button class="'+(!p?'primary':'')+'" onclick="lobby(false)">Diary drive</button></div>'+
+ main.innerHTML=modeNav(p?0:1)+
  '<label>Game situation<select id="situation" onchange="scenario=+this.value;lobby(practice)">'+situations.map(([s],i)=>'<option value="'+i+'" '+(i===scenario?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
  '<h2>'+brief()+'</h2><p>'+ (100-situations[scenario][1])+' yards to go · Down '+situations[scenario][3]+' of 4</p>'+
  btn('Start drive','start()','primary')+btn('Surprise me','scenario=(scenario+1+Math.floor(Math.random()*(situations.length-1)))%situations.length;start()')+
@@ -31,7 +35,7 @@ function start(){
  audible=perks.audible;half=perks.half;plays=[];correct=misses=0;routes()
 }
 function draw(content){
- main.innerHTML='<div class="tag">'+situations[scenario][0]+' · '+(situations[scenario][4]?'Started down '+situations[scenario][4]:'Tied at kickoff')+'</div>'+
+ main.innerHTML='<button class="textButton" onclick="lobby(practice)">‹ Modes</button>'+'<div class="tag">'+situations[scenario][0]+' · '+(situations[scenario][4]?'Started down '+situations[scenario][4]:'Tied at kickoff')+'</div>'+
  '<div class="row"><strong>'+(pos===100?'Touchdown':pos<50?'Own '+pos:pos===50?'Midfield':'Opp '+(100-pos))+'</strong><span>'+left+' snaps left</span><strong>'+Math.floor(left/3)+':'+String(left%3*20).padStart(2,'0')+'</strong></div>'+
  '<div id="field"><i style="left:65%"></i>'+[10,20,30,40,50,60,70,80,90].map(n=>'<span style="left:'+n+'%">'+Math.min(n,100-n)+'</span>').join('')+'<b style="left:'+Math.min(98,pos)+'%"></b></div><div id="plays">'+plays.join(' · ')+'</div>'+content
  scrollTo(0,0)
@@ -72,4 +76,5 @@ function end(score){
  const margin=score-situations[scenario][4]
  draw('<h1>'+(margin>0?'Win':margin===0?'Tie':'Loss')+' · '+score+' points</h1><p>'+ (score>=6?'Touchdown':score===3?'Field goal':down>4?'Turnover on downs':'Time expired')+' · '+correct+' of '+(correct+misses)+' correct</p>'+btn('Next situation','scenario=(scenario+1)%situations.length;start()','primary')+btn('Replay with new questions','start()')+btn('Choose situation & perks','lobby(practice)'))
 }
-lobby()
+if(location.hash==='#franchise')Franchise.open()
+else lobby()

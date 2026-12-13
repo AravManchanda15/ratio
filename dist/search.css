@@ -23,3 +23,9 @@
 .score:not(:has(small)){font-size:12px;color:#bbc3cc;font-weight:400}
 .more{margin:16px 0;line-height:1.2}
 .more button{margin-bottom:4px}
+#results .searchJumps{margin-top:-8px;gap:6px}
+.searchJumps button{font-size:12px;border-radius:20px;background:#95f5ca0e;color:var(--a);min-height:42px;padding:6px 11px}
+#results .relatedMenus{padding:0;background:none;border:0}
+.relatedMenus summary{color:var(--a);padding:14px 3px;min-height:46px;font-size:14px}
+.relatedMenus,#database{scroll-margin-top:14px}
+#menuOrder{display:block;width:100%;margin-top:5px}

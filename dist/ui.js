@@ -20,7 +20,7 @@ function render(){
     $('main').innerHTML=''
     openDrive()
   }else $('main').innerHTML=[home,search,trends,settings][page]()
-  if(page!==4&&location.hash==='#drive')history.replaceState(null,'',location.pathname+location.search)
+  if(page!==4&&['#drive','#franchise'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search)
   $('nav .active')?.setAttribute('aria-current','page')
   if($('#period'))$('#period').setAttribute('aria-label','Trend period')
   document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('primary'))))
@@ -111,20 +111,22 @@ function settings(){
     ['goal','cal','low','high'].map((k,i)=>F(k,['Protein goal (g)','Calorie goal','Green through','Yellow through'][i],S[k],'number',i===1?'placeholder="Optional"':'required')).join('')+
     '</div><p id="warning">CTP above the yellow cutoff appears in red.</p><button class="primary wide">Apply goals</button></form>')+
     section('calendar','Day targets', '<p>Choose a target for '+friendly(day)+'. Change day types from your diary.</p>'+B('Cut · burn and deficit','planEditor(1)','wide')+B('Protein Pack · protein target','planEditor(2)','wide'))+
+    section('search','Food search',toggle('directOnly','Hide related foods')+'<p>By default, see similar dishes from other restaurants and USDA foods alongside direct matches.</p><label>Restaurant sort order<select id="menuOrder" onchange="S.menuOrder=this.selectedIndex;sortBy=S.menuOrder;save()">'+sorts.map((name,i)=>'<option '+(i===(S.menuOrder||0)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>')+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+
       B('Manage saved foods','targetMeal=null;library()','wide')+B('Edit past days','go(2)','wide'))+
     section('color','Appearance',toggle('motion','Motion')+toggle('bars','Progress dials')+
       '<p>Accent</p><div class="swatches">'+['#95f5ca','#c4fa65','#94cfff','#b6a5ff','#eeeeee'].map((c,i)=>'<button aria-label="'+['Mint','Lime','Sky','Iris','Pearl'][i]+'" style="--swatch:'+c+'" onclick="clearTimeout(timer);document.querySelector(&quot;aside&quot;).textContent=&quot;&quot;;S.accent=&quot;'+c+'&quot;;document.body.style.setProperty(&quot;--a&quot;,S.accent);save()"></button>').join('')+'</div>')+
     section('data','Data & export','<p>Your diary stays in this browser. Clearing site data removes it. CSV includes your logged entries.</p>'+B(icon('data')+'Export CSV','csv()','wide'))+
-    section('target','The Drive','<button onclick="go(4)">Play NFL trivia</button><p>Practice or unlock three perks with today’s diary.</p>')+
+    section('target','The Drive','<button onclick="go(4)">Play NFL trivia</button><p>Practice, play a Regular drive or start a Franchise season.</p>')+
     section('info','About Ratio','<p>CTP is calories divided by protein in grams. Lower is better. Unknown carbs or fat leave totals blank.</p><p>Menus are US snapshots. Archive foods and extra protein portions are estimates. No automatic device sync, AI, label scans or live recipe lookup.</p>')
 }
-const driveFiles=['bank.js','perks.js','drive.js']
+const driveFiles=['bank.js','perks.js','fixtures.js','franchise.js','drive.js']
 let driveLoading=false
 async function openDrive(){
   if(driveLoading)return
   if(!driveFiles.length){
-    if($('#situation'))lobby(practice)
+    if($('#seasonHub'))Franchise.open()
+    else if($('#situation'))lobby(practice)
     return
   }
   driveLoading=true
@@ -144,6 +146,6 @@ async function openDrive(){
     $('#game').innerHTML='<p>Couldn’t load the game.</p>'+B('Try again','openDrive()','wide')
   }finally{driveLoading=false}
 }
-if(location.hash==='#drive')page=4
+if(['#drive','#franchise'].includes(location.hash))page=4
 render()
 startSetup()
