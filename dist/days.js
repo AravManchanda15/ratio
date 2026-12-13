@@ -10,14 +10,14 @@ function selectMode(type){
     S.plans??={}
     S.plans[day]={...previous,type}
     if(type===1&&!previous.burn)Object.assign(S.plans[day],S.cutDefaults)
-    if(type===2&&!previous.pack)S.plans[day].pack=S.packGoal||S.goal
+    if(type===2&&!previous.pack)S.plans[day].pack=S.packGoal||goalsFor(day).goal
   },modes[type]+' selected')
 }
 function planEditor(type){
   const plan=planFor(day),cut=type===1
   const fields=cut?calculator()+F('burn','Daily burn (kcal) · editable',plan.burn??S.cutDefaults?.burn,'number','required')+
     F('gap','Target deficit (kcal)',plan.gap??S.cutDefaults?.gap,'number','required'):
-    F('pack','Protein target (g)',plan.pack??S.packGoal??S.goal,'number','required')
+    F('pack','Protein target (g)',plan.pack??S.packGoal??goalsFor(day).goal,'number','required')
   sheet(modes[type]+' · '+friendly(day),'<form id="planForm">'+
     (cut?'<p>Estimated deficit = full-day burn − calories logged so far.</p>':'')+
     fields+'<p id="planFeedback" aria-live="polite"></p><p>Applies to this date and sets the default for new '+modes[type]+' days. Previous dates keep their targets.</p></form>',

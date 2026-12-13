@@ -18,5 +18,5 @@ function celebrate(){
 }
 function goalMet(){
  const plan=planFor(day)
- return total(list(day))[1]>=(plan.type===2?plan.pack:S.goal)
+ return total(list(day))[1]>=(plan.type===2?plan.pack:goalsFor(day).goal)
 }

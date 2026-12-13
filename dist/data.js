@@ -1,5 +1,43 @@
-const $=s=>document.querySelector(s),D=$('dialog'),V=k=>$('#'+k).value.trim(),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),B=(t,f,c='')=>'<button type=button class="'+c+'" onclick="'+f+'">'+t+'</button>',F=(k,l,v='',t='number',a='')=>'<label>'+l+'<input id="'+k+'" type="'+t+'" value="'+esc(v)+'" '+(t==='number'?'step=any min=0 inputmode=decimal ':'')+a+'></label>',date=(i=0)=>{let d=new Date;d.setDate(d.getDate()+i);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},fmt=n=>n==null||!Number.isFinite(+n)?'':String(Math.round(n)+0),exact=n=>n==null?'':String(+(+n).toFixed(2)),meals=['Breakfast','Lunch','Dinner','Snacks'],meal=()=>meals[[11,15,21,24].findIndex(h=>new Date().getHours()<h)],keys=['c','p','h','f'],labels=['Calories','Protein','Carbs','Fat'],total=a=>keys.map(k=>a.some(x=>x[k]==null)?null:a.reduce((n,x)=>n+x[k]*x.s,0)),list=d=>S.log.filter(x=>x.d===d),ctp=(c,p)=>!p?'no protein':'<span style="color:'+(c/p<=S.low?'#92efb9':c/p<=S.high?'#ffd275':'#ff8888')+'">'+ctpText(c/p)+'</span>',pick=(k,a,v,f='')=>'<select id='+k+' onchange="'+f+'">'+a.map(t=>'<option '+(t===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'
+const $=s=>document.querySelector(s),D=$('dialog'),V=k=>{const el=$('#'+k),v=el.value.trim();return el.hasAttribute('data-num')?decimal(v):v},esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),B=(t,f,c='')=>'<button type=button class="'+c+'" onclick="'+f+'">'+t+'</button>',F=(k,l,v='',t='number',a='')=>'<label>'+l+'<input id="'+k+'" type="'+(t==='number'?'text':t)+'" value="'+esc(v)+'" '+(t==='number'?'data-num min=0 inputmode=decimal autocomplete=off ':'')+a+'></label>',date=(i=0)=>{let d=new Date;d.setDate(d.getDate()+i);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},fmt=n=>n==null||!Number.isFinite(+n)?'':String(Math.round(n)+0),exact=n=>n==null?'':String(+(+n).toFixed(2)),meals=['Breakfast','Lunch','Dinner','Snacks'],meal=()=>meals[[11,15,21,24].findIndex(h=>new Date().getHours()<h)],keys=['c','p','h','f'],labels=['Calories','Protein','Carbs','Fat'],total=a=>keys.map(k=>a.some(x=>x[k]==null)?null:a.reduce((n,x)=>n+x[k]*x.s,0)),list=d=>S.log.filter(x=>x.d===d),ctp=(c,p,g=goalsFor(day))=>!p?'no protein':'<span style="color:'+(c/p<=g.low?'#92efb9':c/p<=g.high?'#ffd275':'#ff8888')+'">'+ctpText(c/p,g)+'</span>',pick=(k,a,v,f='')=>'<select id='+k+' onchange="'+f+'">'+a.map(t=>'<option '+(t===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'
 let targetMeal=null
+// Number fields are text inputs with a decimal keypad, so "1,5" and "1 200" work and
+// no browser-specific number parsing applies. "1,200" (thousands) reads as 1200.
+function decimal(v){
+  v=String(v).trim().replace(/\s+/g,'')
+  if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(v))return v.replaceAll(',','')
+  return v.replace(',','.')
+}
+function validNumbers(root){
+  let ok=true
+  for(const el of root.querySelectorAll('[data-num]')){
+    if(el.disabled)continue
+    const v=decimal(el.value),min=el.getAttribute('min'),max=el.getAttribute('max')
+    let msg=''
+    if(v!==''&&(!/^-?(\d+\.?\d*|\.\d+)$/.test(v)))msg='Enter a number.'
+    else if(v!==''&&min!=null&&+v<+min)msg=+min>0?'Enter a number greater than zero.':'Enter a number of at least '+min+'.'
+    else if(v!==''&&max!=null&&+v>+max)msg='Enter a number up to '+max+'.'
+    el.setCustomValidity(msg)
+    if(msg)ok=false
+  }
+  return ok
+}
+// Forms never submit natively: sandboxed hosts without allow-forms block submission
+// before any event fires. Buttons are type=button and check validity themselves.
+function ready(root){
+  root=typeof root==='string'?$('#'+root):root
+  if(!root)return false
+  const ok=validNumbers(root)
+  for(const el of root.querySelectorAll('input,select,textarea'))if(!el.checkValidity()){el.closest('details')?.setAttribute('open','');el.reportValidity?.();return false}
+  return ok
+}
+document.addEventListener('input',e=>{if(e.target.hasAttribute?.('data-num'))e.target.setCustomValidity('')},true)
+document.addEventListener('keydown',e=>{
+  const form=e.target.closest?.('form[data-enter]')
+  if(e.key!=='Enter'||!form||e.isComposing||!e.target.matches('input:not([type=checkbox]):not([type=radio]):not([type=file])'))return
+  e.preventDefault()
+  const target=form.dataset.enter&&document.querySelector(form.dataset.enter)
+  if(target)target.click();else e.target.blur()
+})
 let S={log:[],saved:[],goal:130,cal:null,low:10,high:15,groups:true,bars:true,motion:true,extra:false,review:false,accent:'#95f5ca'},day=date(),page=0,pool=[],prev,timer,span=7,metric=1
 let lastRead=null, blocked=false, dirty=false, lastDay=date()
 // Storage format. v2 adds entry ids (id, t), slim entry snapshots and goal history.
@@ -42,10 +80,35 @@ function migrate(stored){
     return y
   })
   if(lost.length)out.lost=lost;else delete out.lost
+  out.goalLog=goalHistory(out)
   if(out.plans!=null&&(typeof out.plans!=='object'||Array.isArray(out.plans)))out.plans={}
   for(const k of ['goal','low','high'])if(!(+out[k]>0))delete out[k]
   if(out.cal!=null&&!(+out.cal>0))out.cal=null
   return out
+}
+// Goals are dated like Cut and Pack plans: a change applies from today on and past
+// days keep the goals they had. S.goal, S.cal, S.low and S.high mirror the latest
+// entry so older readers (perks.js) keep working.
+const goalFields=['goal','cal','low','high']
+function goalHistory(s){
+  const fallback=defaults(),pick=g=>({from:g.from,goal:+g.goal>0?+g.goal:fallback.goal,cal:+g.cal>0?+g.cal:null,low:+g.low>0?+g.low:fallback.low,high:+g.high>0?+g.high:fallback.high})
+  const list=Array.isArray(s.goalLog)?s.goalLog.filter(g=>g&&isDay(g.from)).map(pick):[]
+  if(!list.length)list.push(pick({from:'0000-01-01',goal:s.goal,cal:s.cal,low:s.low,high:s.high}))
+  return list.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0)
+}
+function goalsFor(d){
+  const list=S.goalLog
+  if(!Array.isArray(list)||!list.length)return {goal:S.goal,cal:S.cal,low:S.low,high:S.high}
+  let g=list[0]
+  for(const x of list)if(x.from<=d)g=x
+  return g
+}
+function setGoals(values,from=date()){
+  S.goalLog=goalHistory(S).filter(g=>g.from!==from)
+  S.goalLog.push({from,...values})
+  S.goalLog.sort((a,b)=>a.from<b.from?-1:1)
+  const g=goalsFor('9999-12-31')
+  for(const k of goalFields)S[k]=g[k]
 }
 // Entry snapshots keep exact nutrition, servings, source label and extras. Bulky
 // reference data (measure lists, URLs, search terms) is rebuilt by hydrate() when needed.
@@ -156,9 +219,9 @@ setInterval(dateCheck,30000)
 function targetDate(){
   return day===date()?'':'<div class="row"><small>Logging to '+day+'</small>'+B('Use today','day=date();D.close();render()')+'</div>'
 }
-function ctpText(value){
+function ctpText(value,g=goalsFor(day)){
   const label=String(+value.toFixed(1))
-  for(const cutoff of [S.low,S.high]){
+  for(const cutoff of [g.low,g.high]){
     if(value>cutoff && +label<=cutoff)return '&gt;'+cutoff
     if(value<=cutoff && +label>cutoff)return '≤'+cutoff
   }
@@ -182,6 +245,7 @@ function absorb(current){
   try{base=lastRead?migrate(JSON.parse(lastRead)):{log:[],saved:[]}}catch{base={log:[],saved:[]}}
   const {data,conflicts}=merge(base,JSON.parse(JSON.stringify(S)),theirs)
   S=Object.assign(defaults(),data)
+  S.goalLog=goalHistory(S)
   lastRead=current
   prev=null
   if(conflicts)notice('Another tab changed the same entries. This tab’s edits were kept.',B('Reload','location.reload()','textButton'))
@@ -205,6 +269,7 @@ try{lastRead=localStorage.getItem(STORE)}catch{
   notice('This copy can’t save: browser storage is blocked here. Entries last only until you close it. Use Back up to keep them.',B('Back up','backup()','textButton'))
 }
 let rawCopy=null,rawKey=null
+S.goalLog=goalHistory(S)
 if(canStore&&lastRead!==null){
   try{Object.assign(S,migrate(JSON.parse(lastRead)))}catch{
     blocked=true;rawCopy=lastRead
@@ -290,4 +355,7 @@ function undo(){
 }
 const foods=['Chicken breast cooked|165|31|0|3.6','Greek yogurt nonfat|59|10|3.6|0.4','Egg boiled|155|13|1.1|11','Salmon cooked|206|22|0|12','Rice cooked|130|2.7|28|0.3','Avocado|160|2|8.5|15','Banana|89|1.1|23|0.3','Tofu firm|144|17|3|9','Oats dry|389|17|66|7','Lentils cooked|116|9|20|0.4','Peanut butter|588|25|20|50','Broccoli|34|2.8|7|0.4'].map(t=>{let [n,c,p,h,f]=t.split('|');return {n,c:+c,p:+p,h:+h,f:+f,s:1,u:'100 g · Estimate',src:'Estimate'}});
 async function online(){let q=V('query'),r=$('#packaged');if(!q)return;r.textContent='Searching…';try{let data=await(await fetch('https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=16&search_terms='+encodeURIComponent(q))).json();if(!r.isConnected||V('query')!==q)return;r.innerHTML=data.products.map(y=>{let z=y.nutriments,c=z?.['energy-kcal_100g'],p=z?.proteins_100g;if(!y.product_name||!Number.isFinite(c)||!Number.isFinite(p))return '';let src='https://world.openfoodfacts.org/product/'+encodeURIComponent(y.code);return row({n:String(y.product_name),c,p,h:Number.isFinite(z.carbohydrates_100g)?z.carbohydrates_100g:null,f:Number.isFinite(z.fat_100g)?z.fat_100g:null,s:1,u:'100 g/ml',src})+'<a target=_blank rel=noopener href="'+src+'">Open Food Facts ↗</a>'}).join('')||'No matching label.'}catch{r.textContent='Search unavailable. Try manual entry.'}}
-function goals(){if(+V('goal')<=0||!V('low')||+V('high')<=+V('low'))return $('#warning').textContent='Set positive protein and increasing cutoffs';change(()=>Object.assign(S,{goal:+V('goal'),cal:+V('cal')||null,low:+V('low'),high:+V('high')}))}
+function goals(){
+  if(!(+V('goal')>0)||!(+V('low')>0)||!(+V('high')>+V('low'))||(V('cal')!==''&&!(+V('cal')>0))){$('#warning').textContent='Set a positive protein goal and cutoffs above zero, with yellow above green.';$('#warning').classList.add('error');return}
+  change(()=>setGoals({goal:+V('goal'),cal:+V('cal')||null,low:+V('low'),high:+V('high')}),'Goals updated from today')
+}

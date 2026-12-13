@@ -60,10 +60,10 @@ function gauge(name,num,sub,fraction,color){
     '<strong class="'+(num.replace(/<[^>]*>/g,'').length>=6?'smallNum':'')+'">'+num+'</strong></div><small>'+sub+'</small></div>'
 }
 function home(){
-  const a=list(day),[c,p,h,f]=total(a),plan=planFor(day),g=plan.type===2?plan.pack:S.goal,k=S.cal,r=p?c/p:null
+  const a=list(day),[c,p,h,f]=total(a),plan=planFor(day),dated=goalsFor(day),g=plan.type===2?plan.pack:dated.goal,k=dated.cal,r=p?c/p:null
   const protein=gauge(p>g?'Protein over':'Protein left',fmt(Math.abs(g-p))+'<em>g</em>',fmt(p)+' / '+g+'g',p/g,'var(--a)')
-  const ratio=gauge('Daily CTP',p?ctp(c,p):'—',p?'Lower is better':'no protein',p?Math.min(r/(S.high*1.5||1),1):null,
-      !p?'#a3aab2':r<=S.low?'#92efb9':r<=S.high?'#ffd275':'#ff8888')
+  const ratio=gauge('Daily CTP',p?ctp(c,p):'—',p?'Lower is better':'no protein',p?Math.min(r/(dated.high*1.5||1),1):null,
+      !p?'#a3aab2':r<=dated.low?'#92efb9':r<=dated.high?'#ffd275':'#ff8888')
   const calories=gauge('Calories',fmt(c),k?fmt(Math.abs(k-c))+(c>k?' over':' left'):'kcal eaten',k?c/k:null,'#b6a5ff')
   const mealsHTML=(S.groups?meals:['All meals']).map((m,i)=>{
     const group=a.filter(x=>!S.groups||x.m===m),[cal,pro]=total(group),mode=S.groups?i:9
@@ -87,7 +87,7 @@ function trends(){
   const max=Math.max(1,...series.map(d=>d.value))
   const values=series.map(d=>d.value).filter(x=>x!=null)
   const [c,p]=total(series.flatMap(d=>d.entries))
-  const average=metric===4?(p?ctp(c,p):'no protein'):values.length?fmt(values.reduce((a,b)=>a+b,0)/values.length)+(metric?'g':' kcal'):'—'
+  const average=metric===4?(p?ctp(c,p,goalsFor(date())):'no protein'):values.length?fmt(values.reduce((a,b)=>a+b,0)/values.length)+(metric?'g':' kcal'):'—'
   const bars=series.slice().reverse().map(({d,value},i)=>'<button onclick="day=date('+(1+i-span)+');go(0)" aria-label="'+d+' '+(value==null?'No data':fmt(value))+'"><i style="height:'+
     (value==null?0:Math.max(value/max*100,2))+'%"></i></button>').join('')
   return '<header class="heading"><h1>Trends</h1>'+pick('period',['7 days','30 days'],span+' days','span=parseInt(this.value);render()')+'</header>'+
@@ -96,7 +96,7 @@ function trends(){
     '<div class="bars">'+bars+'</div><header><small>'+friendly(days.at(-1))+'</small><small>Today</small></header></section>'+
     '<h3>History</h3><section class="days">'+series.map(({d,entries,t},i)=>'<button class="dayRow" onclick="day=date(-'+i+');go(0)"><span><strong>'+friendly(d)+'</strong>'+dayLabel(d,t[0])+
       (entries.length?'<small>'+fmt(t[0])+' kcal · '+fmt(t[1])+'g P'+(t[2]!=null?' · '+fmt(t[2])+'g C':'')+(t[3]!=null?' · '+fmt(t[3])+'g F':'')+'</small>':'')+
-      '</span><span>'+(entries.length?ctp(...t):'<small>No entries</small>')+'</span></button>').join('')+'</section>'
+      '</span><span>'+(entries.length?ctp(t[0],t[1],goalsFor(d)):'<small>No entries</small>')+'</span></button>').join('')+'</section>'
 }
 function section(k,title,body){
   return '<details class="setting"><summary>'+icon(k)+title+icon('next',16)+'</summary><div class="settingBody">'+body+'</div></details>'
@@ -113,9 +113,9 @@ function flip(btn,k){
 }
 function settings(){
   if(S.week==null)S.week=true
-  return '<h1>Settings</h1>'+section('target','Goals & CTP','<form onsubmit="event.preventDefault();goals()"><div class="grid">'+
+  return '<h1>Settings</h1>'+section('target','Goals & CTP','<form id="goalForm" data-enter=".applyGoals" onsubmit="return false"><div class="grid">'+
     ['goal','cal','low','high'].map((k,i)=>F(k,['Protein goal (g)','Calorie goal','Green through','Yellow through'][i],S[k],'number',i===1?'placeholder="Optional"':'required')).join('')+
-    '</div><p id="warning">CTP above the yellow cutoff appears in red.</p><button class="primary wide">Apply goals</button></form>')+
+    '</div><p id="warning">CTP above the yellow cutoff appears in red. Changes apply from today; earlier days keep their goals.</p>'+B('Apply goals',"ready('goalForm')&&goals()",'primary wide applyGoals')+'</form>')+
     section('calendar','Day targets', '<p>Choose a target for '+friendly(day)+'. Change day types from your diary.</p>'+B('Cut · burn and deficit','planEditor(1)','wide')+B('Protein Pack · protein target','planEditor(2)','wide'))+
     section('search','Food search',toggle('directOnly','Hide related foods')+'<p>By default, see similar dishes from other restaurants and USDA foods alongside direct matches.</p><label>Restaurant sort order<select id="menuOrder" onchange="S.menuOrder=this.selectedIndex;sortBy=S.menuOrder;save()">'+sorts.map((name,i)=>'<option '+(i===(S.menuOrder||0)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>')+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+
