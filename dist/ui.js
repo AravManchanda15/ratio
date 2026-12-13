@@ -48,11 +48,11 @@ function gauge(name,num,sub,fraction,color){
     '<strong class="'+(num.replace(/<[^>]*>/g,'').length>=6?'smallNum':'')+'">'+num+'</strong></div><small>'+sub+'</small></div>'
 }
 function home(){
-  const a=list(day),[c,p,h,f]=total(a),g=S.goal,k=S.cal,r=p?c/p:null
-  const stats=gauge(p>g?'Protein over':'Protein left',fmt(Math.abs(g-p))+'<em>g</em>',fmt(p)+' / '+g+'g',p/g,'var(--a)')+
-    gauge('Daily CTP',p?ctp(c,p):'—',p?'Lower is better':'no protein',p?Math.min(r/(S.high*1.5||1),1):null,
-      !p?'#a3aab2':r<=S.low?'#92efb9':r<=S.high?'#ffd275':'#ff8888')+
-    gauge('Calories',fmt(c),k?fmt(Math.abs(k-c))+(c>k?' over':' left'):'kcal eaten',k?c/k:null,'#b6a5ff')
+  const a=list(day),[c,p,h,f]=total(a),plan=planFor(day),g=plan.type===2?plan.pack:S.goal,k=S.cal,r=p?c/p:null
+  const protein=gauge(p>g?'Protein over':'Protein left',fmt(Math.abs(g-p))+'<em>g</em>',fmt(p)+' / '+g+'g',p/g,'var(--a)')
+  const ratio=gauge('Daily CTP',p?ctp(c,p):'—',p?'Lower is better':'no protein',p?Math.min(r/(S.high*1.5||1),1):null,
+      !p?'#a3aab2':r<=S.low?'#92efb9':r<=S.high?'#ffd275':'#ff8888')
+  const calories=gauge('Calories',fmt(c),k?fmt(Math.abs(k-c))+(c>k?' over':' left'):'kcal eaten',k?c/k:null,'#b6a5ff')
   const mealsHTML=(S.groups?meals:['All meals']).map((m,i)=>{
     const group=a.filter(x=>!S.groups||x.m===m),[cal,pro]=total(group),mode=S.groups?i:9
     return '<div class="group"><div class="groupTop">'+B('<span class="glyph tint'+mode+'">'+icon(S.groups?m:'meal',22)+'</span><span>'+m+
@@ -60,7 +60,7 @@ function home(){
       (group.length?tool('save','Save as meal','bundle('+i+')'):'')+tool('add','Add to '+m,'add('+mode+')','circle')+'</div>'+
       group.map(x=>row(x)).join('')+'</div>'
   }).join('')
-  return dateStrip()+'<section class="dashboard"><div class="stats '+(!S.bars?'plain':'')+'">'+stats+'</div>'+
+  return dateStrip()+modeSwitch(plan.type)+'<section class="dashboard">'+summaryFor(plan,a,protein,ratio,calories)+
     (S.extra?'<div class="minor"><span>Carbs &nbsp; '+(h==null?'':fmt(h)+'g')+'</span><span>Fat &nbsp; '+(f==null?'':fmt(f)+'g')+'</span></div>':'')+
     '</section><div class="grid shortcuts">'+B(icon('bolt',18)+'Quick calories','targetMeal=null;quick()')+B(icon('save',18)+'Saved foods','targetMeal=null;library()')+
     '</div><header class="listhead"><h2>Meal log</h2>'+B(icon('search',18)+'Find food','targetMeal=null;startSearch()','textButton')+'</header><section class="groups">'+mealsHTML+'</section>'
@@ -82,7 +82,7 @@ function trends(){
     '<div class="filters rail">'+opts.map((o,j)=>B(o,'metric='+j+';render()',metric===j?'primary':'')).join('')+'</div>'+
     '<section class="chart"><small>'+(metric===4?'Combined CTP':'Daily average')+' · '+series.filter(x=>x.entries.length).length+' days logged</small><b>'+average+'</b>'+
     '<div class="bars">'+bars+'</div><header><small>'+friendly(days.at(-1))+'</small><small>Today</small></header></section>'+
-    '<h3>History</h3><section class="days">'+series.map(({d,entries,t},i)=>'<button class="dayRow" onclick="day=date(-'+i+');go(0)"><span><strong>'+friendly(d)+'</strong>'+
+    '<h3>History</h3><section class="days">'+series.map(({d,entries,t},i)=>'<button class="dayRow" onclick="day=date(-'+i+');go(0)"><span><strong>'+friendly(d)+'</strong>'+dayLabel(d,t[0])+
       (entries.length?'<small>'+fmt(t[0])+' kcal · '+fmt(t[1])+'g P'+(t[2]!=null?' · '+fmt(t[2])+'g C':'')+(t[3]!=null?' · '+fmt(t[3])+'g F':'')+'</small>':'')+
       '</span><span>'+(entries.length?ctp(...t):'<small>No entries</small>')+'</span></button>').join('')+'</section>'
 }
@@ -104,11 +104,14 @@ function settings(){
   return '<h1>Settings</h1>'+section('target','Goals & CTP','<form onsubmit="event.preventDefault();goals()"><div class="grid">'+
     ['goal','cal','low','high'].map((k,i)=>F(k,['Protein goal (g)','Calorie goal','Green through','Yellow through'][i],S[k],'number',i===1?'placeholder="Optional"':'required')).join('')+
     '</div><p id="warning">CTP above the yellow cutoff appears in red.</p><button class="primary wide">Apply goals</button></form>')+
+    section('calendar','Day targets', '<p>Choose a target for '+friendly(day)+'. Change day types from your diary.</p>'+B('Cut · burn and deficit','planEditor(1)','wide')+B('Protein Pack · protein target','planEditor(2)','wide'))+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+
       B('Manage saved foods','targetMeal=null;library()','wide')+B('Edit past days','go(2)','wide'))+
     section('color','Appearance',toggle('motion','Motion')+toggle('bars','Progress dials')+
       '<p>Accent</p><div class="swatches">'+['#95f5ca','#c4fa65','#94cfff','#b6a5ff','#eeeeee'].map((c,i)=>'<button aria-label="'+['Mint','Lime','Sky','Iris','Pearl'][i]+'" style="--swatch:'+c+'" onclick="clearTimeout(timer);document.querySelector(&quot;aside&quot;).textContent=&quot;&quot;;S.accent=&quot;'+c+'&quot;;document.body.style.setProperty(&quot;--a&quot;,S.accent);save()"></button>').join('')+'</div>')+
     section('data','Data & export','<p>Your diary stays in this browser. Clearing site data removes it. CSV includes your logged entries.</p>'+B(icon('data')+'Export CSV','csv()','wide'))+
+    section('target','The Drive','<a href="drive.html">Play NFL trivia ↗</a><p>Practice or unlock three perks with today’s diary.</p>')+
     section('info','About Ratio','<p>CTP is calories divided by protein in grams. Lower is better. Unknown carbs or fat leave totals blank.</p><p>Menus are US snapshots. Archive foods and extra protein portions are estimates. No automatic device sync, AI, label scans or live recipe lookup.</p>')
 }
 render()
+startSetup()

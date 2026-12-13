@@ -194,3 +194,21 @@ dialog textarea{width:100%;padding:12px;border:1px solid var(--line);border-radi
 .extras select:only-child{background-color:#243732;color:var(--a)}
 [hidden]{display:none!important}
 #extra:only-child{font-size:15px;color:var(--a)}
+.dayModes{display:flex;padding:4px;background:#181d20;border-radius:17px;margin:0 0 12px}
+.dayModes button{flex:1;padding:5px 1px;background:none;color:var(--dim);font-size:13px;min-height:42px}
+.dayModes [aria-pressed=true]{color:var(--a);background:#2b3535;box-shadow:0 2px 6px #0002}
+.stats.duo,.balance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.balance{text-align:center;padding:6px 0;font-size:14px;font-weight:550}
+.balance strong,.balance small{display:block}
+.balance strong{font-size:clamp(24px,7.5vw,34px);margin:9px 0;letter-spacing:-.05em;overflow-wrap:anywhere}
+.balance>div+div{border-left:1px solid var(--line)}
+.goalLine{display:flex;justify-content:space-between;align-items:center;margin:10px 6px 0;border-top:1px solid var(--line);gap:6px}
+.goalLine+.minor{margin-top:0}
+.goalLine small{text-align:right}
+#planForm input{margin-bottom:14px}
+#calc{margin-bottom:18px;padding:12px 14px 16px;background:#202629;border-radius:17px}
+#calc summary{color:var(--a);padding:4px 0;cursor:pointer}
+#calc[open] summary{margin-bottom:14px}
+#calc select{margin:5px 0 12px}
+#calc .grid{gap:0 12px}
+#calc p,#planFeedback{color:var(--a)}
