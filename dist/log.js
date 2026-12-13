@@ -104,10 +104,10 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   const review=mode!=='manual'&&!lib&&!q&&!check&&x.c!=null&&x.p!=null
   let title=lib?(i<0?'Save food':'Edit saved food'):check?'Food checker':q?'Quick calories':i>=0?'Edit entry':review?'Add to diary':'Manual entry'
   let inputs=F('n','Food name',base.n,'text','placeholder="Name your food" maxlength="180"')+
-    '<div class="subhead">'+(canCustomize(x)?'Base nutrition · before extras':'Per serving')+'</div>'+nutritionFields(base)
+    '<div class="subhead">'+'Base nutrition · before extras'+'</div>'+nutritionFields(base)
   const details=review?'<details id="correction"><summary>'+icon('manual',16)+'Edit nutrition</summary>'+inputs+'</details>':inputs
   const amount=stepper(x)
-  const customize=(review||lib)&&canCustomize(x)
+  const customize=!q&&!check
   const footer=(label,value,cls='primary')=>'<button form="entry" class="wide '+cls+'" value="'+value+'">'+label+'</button>'
   const submit=footer(lib?'Save to library':i>=0?'Save changes':'Log food','submit')
   const remove=i<0?'':B(icon('trash',17)+'Delete','','danger')

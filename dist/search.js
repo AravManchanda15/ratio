@@ -33,8 +33,8 @@ let query='',category='',sortBy=0,limit=30
 const sorts=['Menu order','Lowest CTP','Most protein','Fewest kcal']
 function matchMenu(q,cat,order){
   const {base,request}=extraRequest(q)
-  const needle=keywords(base||(request?'sweetgreen':q))
-  if(!needle)return []
+  const needle=keywords(base||q)
+  if(!needle&&!request)return []
   let brand, dish=needle
   for(const b of brands){
     const options=[keywords(b),compact(b),...(aliases[b]||'').split(' ').filter(Boolean)]
@@ -45,7 +45,8 @@ function matchMenu(q,cat,order){
       break
     }
   }
-  let found=catalog.filter(x=>(!cat||x.category===cat)&&(brand?x.brand===brand&&(!dish||matches(x.terms,dish)):matches(normalize(x.brand)+' '+x.terms,needle)))
+  if(request&&!base)dish=''
+  let found=catalog.filter(x=>(!cat||x.category===cat)&&((request&&!base)?true:brand?x.brand===brand&&(!dish||matches(x.terms,dish)):matches(normalize(x.brand)+' '+x.terms,needle)))
   if(request)found=found.filter(x=>requestedProtein(x,request)).map(x=>({...x,request}))
   if(order){
     const score=x=>{
@@ -57,7 +58,7 @@ function matchMenu(q,cat,order){
   return found
 }
 function menuValues(x){
-  const p=proteinPortions.find(z=>z.id===requestedProtein(x,x.request))
+  const p=portion(requestedProtein(x,x.request))
   return p?{...x,title:x.title+' + '+p.name,category:'Estimate',c:x.c+p.c,p:x.p+p.p}:x
 }
 function sourceLine(x){
