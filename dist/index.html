@@ -1,108 +1,31 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=apple-mobile-web-app-capable content=yes><meta name=theme-color content="#101214"><link rel=apple-touch-icon href="/icon.png"><title>Ratio</title>
-<style>
-*{box-sizing:border-box}body{margin:auto;max-width:540px;padding: max(24px,env(safe-area-inset-top)) 16px 130px;background:#101214;color:#fafafa;color-scheme:dark;font:16px -apple-system,Arial,sans-serif;--a:#95f5ca;font-variant-numeric:tabular-nums}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}nav{position:fixed;bottom:0;left:0;right:0;margin:auto;max-width:540px;padding:10px 6px max(12px,env(safe-area-inset-bottom));background:#171a1def;backdrop-filter:blur(16px);border-top:1px solid #303336}button,input,select{border:none;border-radius:14px;background:#282c31;color:inherit;font:inherit;padding:11px;min-height:46px;cursor:pointer;touch-action:manipulation}button:active{transform:scale(.96)}nav button{background:none;padding:6px;font-size:13px;flex:1}input,select,.wide{width:100%;min-width:0;margin:6px 0 12px}.primary{background:var(--a);color:#12241b;font-weight:700}i,a{color:var(--a)}i{font:800 24px Arial;letter-spacing:-1px}section,details{padding:15px;background:#1b1e22;border:1px solid #ffffff09;border-radius:21px;margin:12px 0}summary{padding:8px;cursor:pointer}summary+*{margin-top:14px}small,p,label{color:#acb5bf;font-size:13px;line-height:1.6}h1{letter-spacing:-1.4px;margin:16px 0}h3{margin:20px 0 8px}.grid,.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.stats{grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}.stats section{padding:18px 2px}.stats small{font-size:12px}b{display:block;font-size:clamp(21px,6vw,30px);letter-spacing:-1px;margin:10px 0}progress{width:80%;height:6px;accent-color:var(--a)}.row{border-top:1px solid #33373d;margin-top:8px;padding:5px 0}.name{text-align:left;flex:1;overflow-wrap:anywhere;background:none;padding:6px 0}dialog{width:min(100%,540px);max-width:100%;border:0;border-radius:26px 26px 0 0;top:auto;bottom:0;margin:auto;padding:20px 18px max(25px,env(safe-area-inset-bottom));background:#181b1e;max-height:92dvh}dialog::backdrop{background:#000a}aside{position:fixed;bottom:100px;background:#333940;padding:8px 14px;border-radius:20px}aside:empty{display:none}@media(prefers-reduced-motion:no-preference){body:not(.still) dialog[open]{animation:rise .2s ease-out}@keyframes rise{from{transform:translateY(30px);opacity:.2}}}
-</style><link rel=stylesheet href="search.css"><header><i>◒ &nbsp;Ratio</i><button onclick="go(3)">Settings</button></header><div id=statusMsg></div><main></main><nav><button onclick="go(0)">Diary</button><button onclick="go(1)">Search</button><button class=primary onclick="add()">＋ Log</button><button onclick="go(2)">Trends</button><button onclick="edit({},'check')">Check</button></nav><dialog></dialog><aside></aside><script src="menus.js"></script><script src="search.js"></script><script>
-const $=s=>document.querySelector(s),D=$('dialog'),V=k=>$('#'+k).value.trim(),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),B=(t,f,c='')=>'<button type=button class="'+c+'" onclick="'+f+'">'+t+'</button>',F=(k,l,v='',t='number',a='')=>'<label>'+l+'<input id="'+k+'" type="'+t+'" value="'+esc(v)+'" '+(t==='number'?'step=any min=0 inputmode=decimal ':'')+a+'></label>',date=(i=0)=>{let d=new Date;d.setDate(d.getDate()+i);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},fmt=n=>n==null?'':String(+n.toFixed(2)),meals=['Breakfast','Lunch','Dinner','Snacks'],meal=()=>meals[[11,15,21,24].findIndex(h=>new Date().getHours()<h)],keys=['c','p','h','f'],labels=['Calories','Protein','Carbs','Fat'],total=a=>keys.map(k=>a.some(x=>x[k]==null)?null:a.reduce((n,x)=>n+x[k]*x.s,0)),list=d=>S.log.filter(x=>x.d===d),ctp=(c,p)=>!p?'no protein':'<span style="color:'+(c/p<=S.low?'#92efb9':c/p<=S.high?'#ffd275':'#ff8888')+'">'+ctpText(c/p)+'</span>',pick=(k,a,v,f='')=>'<select id='+k+' onchange="'+f+'">'+a.map(t=>'<option '+(t===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'
-let S={log:[],saved:[],goal:130,cal:null,low:10,high:15,groups:true,bars:true,motion:true,extra:false,review:false,accent:'#95f5ca'},day=date(),page=0,pool=[],prev,timer,span=7,metric=1
-let lastRead=null, blocked=false, lastDay=date()
-function dateCheck(){
-  const today=date()
-  if(today!==lastDay && !D.open){
-    if(day===lastDay)day=today
-    lastDay=today
-    render()
-  }
-}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)dateCheck()})
-window.addEventListener('focus',dateCheck)
-D.addEventListener('close',dateCheck)
-setInterval(dateCheck,30000)
-function targetDate(){
-  return day===date()?'':'<div class="row"><small>Logging to '+day+'</small>'+B('Use today','day=date();D.close();render()')+'</div>'
-}
-function ctpText(value){
-  const label=fmt(value)
-  for(const cutoff of [S.low,S.high]){
-    if(value>cutoff && +label<=cutoff)return '&gt;'+cutoff
-    if(value<=cutoff && +label>cutoff)return '≤'+cutoff
-  }
-  return label
-}
-function storageWarning(t){
-  $('#statusMsg').innerHTML='<p>'+t+'</p>'
-}
-try{
-  lastRead=localStorage.getItem('ratio')
-  if(lastRead!==null){
-    const stored=JSON.parse(lastRead)
-    if(!Array.isArray(stored?.saved)||!Array.isArray(stored?.log))throw Error()
-    Object.assign(S,stored)
-  }
-}catch{
-  blocked=true
-  storageWarning('Could not read your diary. Existing storage is untouched. New entries are session only.')
-}
-function changedElsewhere(){
-  blocked=true
-  $('aside').innerHTML=''
-  storageWarning('Diary changed in another tab. Reload before editing. Changes in this tab are unsaved.')
-}
-window.addEventListener('storage',e=>{
-  if((e.key==='ratio'||e.key===null)&&e.newValue!==lastRead)changedElsewhere()
-})
-function save(){
-  if(blocked)return false
-  try{
-    if(localStorage.getItem('ratio')!==lastRead){changedElsewhere();return false}
-    const next=JSON.stringify(S)
-    localStorage.setItem('ratio',next)
-    lastRead=next
-    return true
-  }catch{
-    storageWarning('Storage unavailable. Export before leaving.')
-    return false
-  }
-}
-function change(fn){
-  prev=JSON.stringify(S)
-  fn()
-  const ok=save()
-  D.close()
-  render()
-  clearTimeout(timer)
-  $('aside').innerHTML=(ok?'Updated':'Unsaved')+' '+B('Undo','undo()')
-  timer=setTimeout(()=>$('aside').innerHTML='',4200)
-}
-function undo(){S=JSON.parse(prev);save();render();$('aside').innerHTML=''}
-function sheet(t,h){D.innerHTML='<header><strong>'+t+'</strong>'+B('×','D.close()')+'</header>'+h;D.showModal();D.scrollTop=0}
-function go(n){page=n;D.close();render();scrollTo(0,0)}
-function render(){pool=[];document.body.style.setProperty('--a',S.accent);document.body.className=S.motion?'':'still';$('main').innerHTML=[home,search,trends,settings][page]();if(page===1)find()}
-function stat(t,v,l,r){return '<section><small>'+t+'</small><b>'+v+'</b><small>'+l+'</small>'+(S.bars&&r!=null?'<br><progress max=1 value='+Math.min(1,r)+'></progress>':'')+'</section>'}
-function home(){let a=list(day),[c,p,h,f]=total(a),g=S.goal,k=S.cal;return '<header><h1>'+(day===date()?'Today':B('Today','day=date();render()'))+'</h1><div>'+F('date','',day,'date','onchange="if(this.value){day=this.value;render()}"')+'</div></header><div class=stats>'+stat(p>g?'Protein over':'Protein left',fmt(Math.abs(g-p))+'g',fmt(p)+' / '+g+'g',p/g)+stat('Daily CTP',ctp(c,p),'Lower is better')+stat('Calories',fmt(c),k?fmt(Math.abs(k-c))+(c>k?' over':' left'):'eaten',k?c/k:null)+'</div>'+(S.extra?'<p>Carbs '+fmt(h)+' · Fat '+fmt(f)+' (g)</p>':'')+'<div class=grid>'+B('＋ Quick calories','quick()')+B('Saved ↗','library()')+'</div><h3>Meal log</h3>'+(S.groups?meals:['All meals']).map((m,i)=>{let l=a.filter(x=>!S.groups||x.m===m);return '<section><header><strong>'+m+'</strong><small>'+fmt(total(l)[0])+' kcal</small>'+B('＋','edit({m:meals['+(S.groups?i:10)+']})')+'</header>'+l.map(x=>row(x)).join('')+(l.length?B('Save as meal','bundle('+i+')'):'')+'</section>'}).join('')}
-function bundle(i){let [c,p,h,f]=total(list(day).filter(x=>!S.groups||x.m===meals[i]));edit({c,p,h,f,n:(S.groups?meals[i]:'Daily')+' plate',u:'meal'},'saved')}
-function row(x){let i=pool.push(x)-1;return '<div class=row>'+B(esc(x.n)+'<br><small>'+fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+x.s+' × '+esc(x.u||'serving')+'</small>','choose('+i+')','name')+ctp(x.c,x.p)+(S.saved.includes(x)?B('＋','instant('+i+')'):'')+'</div>'}
-function choose(i){let x=pool[i];edit(x,S.saved.includes(x)?'saved':'log')}
-function instant(i){let x={...pool[i],d:day,m:meal()};if(S.review)return edit(x);change(()=>S.log.push(x))}
-function library(){sheet('Saved foods & meals',targetDate()+'<p>＋ logs to '+meal()+' on '+day+'. Tap a name to edit.</p>'+B('New food','newFood()','wide')+S.saved.map(x=>row(x)).join(''))}
-function newFood(){edit({},'saved')}
-function quick(){edit({},'quick')}
-function add(){sheet('Log · '+day,'<div class=grid>'+B('Manual','edit()','primary')+B('Calories only','quick()')+B('Find food','go(1)')+B('Saved foods','library()')+'</div><h3>Recent</h3>'+S.log.slice().reverse().filter((x,i,a)=>a.findIndex(y=>y.n===x.n)===i).slice(0,6).map(x=>row({...x,d:day,m:meal()})).join(''))}
-function edit(x={},mode='log'){
-let check=mode==='check',lib=mode==='saved',q=mode==='quick',a=lib?S.saved:S.log,i=a.indexOf(x)
-sheet(lib?'Saved item':q?'Quick calories':mode==='check'?'Food checker':'Food details','<form>'+(q?'':F('n','Name',x.n,'text')+F('u','Serving unit',x.u||'serving','text')+'<p>Nutrition per serving</p>')+'<div class=grid>'+keys.slice(0,q?1:4).map((k,j)=>F(k,labels[j]+(j?' (g)':''),x[k],'number',j<2?'required':'')).join('')+(q?'':F('s','Servings',x.s??1,'number','required'))+'</div>'+(lib?'':pick('m',meals,x.m||meal())+F('d','Date',x.d||day,'date','required'))+'<p id=preview></p>'+sourceLine(x)+(check?B('Done','D.close()','wide primary'):'')+'<button class="wide '+(check?'':'primary')+'">'+(lib?'Save to library':i>=0?'Update entry':'Log food')+'</button>'+(!lib&&!q?'<button class=wide value=copy>Save a copy to library</button>':'')+(i>=0?'<button class=wide value=delete formnovalidate>Delete</button>':'')+'</form>')
-function read(){let y={...x,n:q?'Quick calories':V('n')||'Unnamed food',u:q?'serving':V('u'),s:q?1:+V('s')};keys.forEach(k=>y[k]=$('#'+k)&&V(k)!==''?+V(k):null);if(q)y.p=0;if(!lib){y.d=V('d');y.m=V('m')}return y}
-let form=$('dialog form');form.oninput=()=>{let y=read(),[c,p]=total(list(y.d).filter(z=>z!==x));$('#preview').innerHTML=y.p==null||y.c==null?'':fmt(y.c*y.s)+' kcal · CTP '+ctp(y.c,y.p)+(lib?'':' · Daily CTP after '+ctp(c+y.c*y.s,p+y.p*y.s))};form.oninput()
-if(check){
-  form.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}})
-}
-form.onsubmit=e=>{e.preventDefault();let v=e.submitter?.value,y=read();if(v==='delete')return change(()=>a.splice(i,1));if(!y.s)return $('#preview').textContent='Enter positive servings';change(()=>{if(lib||v==='copy'){delete y.d;delete y.m}else day=y.d;if(v==='copy')S.saved.push(y);else if(i>=0)a[i]=y;else a.push(y)})};if(q)$('#c').focus()}
-const foods=['Chicken breast cooked|165|31|0|3.6','Greek yogurt nonfat|59|10|3.6|0.4','Egg boiled|155|13|1.1|11','Salmon cooked|206|22|0|12','Rice cooked|130|2.7|28|0.3','Avocado|160|2|8.5|15','Banana|89|1.1|23|0.3','Tofu firm|144|17|3|9','Oats dry|389|17|66|7','Lentils cooked|116|9|20|0.4','Peanut butter|588|25|20|50','Broccoli|34|2.8|7|0.4'].map(t=>{let [n,c,p,h,f]=t.split('|');return {n,c:+c,p:+p,h:+h,f:+f,s:1,u:'100 g · Estimate',src:'Estimate'}});
-async function online(){let q=V('query'),r=$('#packaged');if(!q)return;r.textContent='Searching…';try{let data=await(await fetch('https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=16&search_terms='+encodeURIComponent(q))).json();if(!r.isConnected||V('query')!==q)return;r.innerHTML=data.products.map(y=>{let z=y.nutriments,c=z?.['energy-kcal_100g'],p=z?.proteins_100g;if(!y.product_name||!Number.isFinite(c)||!Number.isFinite(p))return '';let src='https://world.openfoodfacts.org/product/'+encodeURIComponent(y.code);return row({n:String(y.product_name),c,p,h:Number.isFinite(z.carbohydrates_100g)?z.carbohydrates_100g:null,f:Number.isFinite(z.fat_100g)?z.fat_100g:null,s:1,u:'100 g/ml',src})+'<a target=_blank rel=noopener href="'+src+'">Open Food Facts ↗</a>'}).join('')||'No matching label.'}catch{r.textContent='Search unavailable. Try manual entry.'}}
-function trends(){let days=Array.from({length:span},(_,i)=>date(-i)),val=d=>{let a=list(d),t=total(a);return !a.length?null:metric===4?t[1]?t[0]/t[1]:null:t[metric]},max=Math.max(1,...days.map(val)),opts=[...labels,'CTP'];return '<h1>Trends</h1><div class=grid>'+pick('period',['7 days','30 days'],span+' days','span=parseInt(this.value);render()')+pick('metric',opts,opts[metric],'metric=this.selectedIndex;render()')+'</div><section style="display:flex;gap:4px;align-items:end;height:130px">'+days.slice().reverse().map(d=>'<div style="flex:1;border-radius:7px;background:var(--a);height:'+Math.max(2,val(d)*100/max)+'%;opacity:'+(val(d)==null?.15:1)+'"></div>').join('')+'</section><small>Oldest → today · kcal / protein / carbs / fat (g)</small>'+days.map((d,i)=>{let t=total(list(d));return '<div class=row>'+B(d+'<br><small>'+(list(d).length?t.map(fmt).join(' / '):'No entries')+'</small>','day=date(-'+i+');go(0)','name')+(list(d).length?ctp(...t):'')+'</div>'}).join('')}
-function section(t,h){return '<details><summary>'+t+'</summary>'+h+'</details>'}
-function toggle(k,t){return '<div class=row>'+t+B(S[k]?'On':'Off',"S."+k+"=!S."+k+";save();document.body.className=S.motion?'':'still';this.textContent=S."+k+"?'On':'Off'")+'</div>'}
-function settings(){return '<h1>Settings</h1>'+section('Goals & CTP','<form onsubmit="event.preventDefault();goals()">'+['goal','cal','low','high'].map((k,i)=>F(k,['Protein goal (g)','Calories · optional','Green through','Yellow through'][i],S[k])).join('')+'<p id=warning>Above yellow is red.</p><button class="primary wide">Apply</button></form>')+section('Diary & logging',toggle('groups','Group by meal')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+B('Manage library','library()','wide')+B('Edit past days','go(2)','wide'))+section('Appearance',toggle('motion','Motion')+toggle('bars','Progress bars')+'<p>Accent</p>'+['#95f5ca','#c4fa65','#94cfff','#eeeeee'].map(c=>'<button style="color:'+c+'" onclick="S.accent=this.style.color;save();render()">●</button>').join(' '))+section('Data','<p>Logs stay in this browser. Clearing site data removes entries. No cloud sync.</p>'+B('Export CSV','csv()','wide'))+section('About Ratio','<p>Calories divided by grams of protein. Lower is better. Daily ratios use totals. Unknown carbs or fat leave that total blank. Search includes selected US restaurant snapshots. OpenIntro archive results are estimates. AI, label recognition and live restaurant or recipe lookup are unavailable.</p>')}
-function goals(){if(+V('goal')<=0||!V('low')||+V('high')<=+V('low'))return $('#warning').textContent='Set positive protein and increasing cutoffs';change(()=>Object.assign(S,{goal:+V('goal'),cal:+V('cal')||null,low:+V('low'),high:+V('high')}))}
-function csv(){let t=['Date,Meal,Name,Servings,Unit,Calories,Protein,Carbs,Fat,CTP,Source',...S.log.map(x=>[x.d,x.m,x.n,x.s,x.u,...total([x]).map(fmt),x.p?fmt(x.c/x.p):'no protein',x.src].map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(','))].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='ratio.csv';a.click()}
-render()
-</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c0f10">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="search.css">
+<link rel="stylesheet" href="ratio.css">
+<title>Ratio • Food diary</title>
+</head>
+<body>
+<header id="mast"></header>
+<div id="statusMsg" role="alert"></div>
+<main></main>
+<nav aria-label="Main"></nav>
+<dialog aria-labelledby="sheetTitle"></dialog>
+<aside role="status"></aside>
+<script src="menus.js"></script>
+<script src="data.js"></script>
+<script src="proteins.js"></script>
+<script src="extras.js"></script>
+<script src="foodindex.js"></script>
+<script src="database.js"></script>
+<script src="search.js"></script>
+<script src="icons.js"></script>
+<script src="log.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

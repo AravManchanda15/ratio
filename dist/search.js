@@ -32,7 +32,8 @@ const catalog = brands.flatMap(brand=>{
 let query='',category='',sortBy=0,limit=30
 const sorts=['Menu order','Lowest CTP','Most protein','Fewest kcal']
 function matchMenu(q,cat,order){
-  const needle=keywords(q)
+  const {base,request}=extraRequest(q)
+  const needle=keywords(base||(request?'sweetgreen':q))
   if(!needle)return []
   let brand, dish=needle
   for(const b of brands){
@@ -44,28 +45,36 @@ function matchMenu(q,cat,order){
       break
     }
   }
-  const found=catalog.filter(x=>(!cat||x.category===cat)&&(brand?x.brand===brand&&(!dish||matches(x.terms,dish)):matches(normalize(x.brand)+' '+x.terms,needle)))
+  let found=catalog.filter(x=>(!cat||x.category===cat)&&(brand?x.brand===brand&&(!dish||matches(x.terms,dish)):matches(normalize(x.brand)+' '+x.terms,needle)))
+  if(request)found=found.filter(x=>requestedProtein(x,request)).map(x=>({...x,request}))
   if(order){
-    const score=x=>order===1?(x.p?x.c/x.p:Infinity):order===2?(x.p==null?Infinity:-x.p):x.c
+    const score=x=>{
+      const y=menuValues(x)
+      return order===1?(y.p?y.c/y.p:Infinity):order===2?(y.p==null?Infinity:-y.p):y.c
+    }
     found.sort((a,b)=>score(a)-score(b))
   }
   return found
 }
+function menuValues(x){
+  const p=proteinPortions.find(z=>z.id===requestedProtein(x,x.request))
+  return p?{...x,title:x.title+' + '+p.name,category:'Estimate',c:x.c+p.c,p:x.p+p.p}:x
+}
 function sourceLine(x){
   if(!x.src)return ''
   if(!/^https:\/\//.test(x.src))return '<p>'+esc(x.src)+'</p>'
-  const name=x.archive?'Estimate · OpenIntro archive':x.src.includes('/bentonville/')?'Sweetgreen · Bentonville':x.brand?esc(x.brand)+' nutrition':'Open Food Facts'
-  return '<p class="source"><a target="_blank" rel="noopener noreferrer" href="'+esc(x.src)+'">'+name+' ↗</a>'+
+  const name=x.fdc?(x.maker?'USDA · Product label':'Estimate · USDA'):x.archive?'Estimate · OpenIntro archive':x.src.includes('/bentonville/')?'Sweetgreen · Bentonville':x.brand?esc(x.brand)+' nutrition':'Open Food Facts'
+  return '<p class="source"><a target="_blank" rel="noopener noreferrer" href="'+esc(x.src)+'">'+name+'</a>'+
     (x.category&&!x.archive?' · '+esc(x.category):'')+(x.p==null?' · Enter protein from the label.':'')+'</p>'
 }
 function search(){
-  return targetDate()+'<h1>Find food</h1><form class="lookup" onsubmit="event.preventDefault();$(\'#query\').blur()">'+
+  return targetDate()+'<h1>Find food</h1>'+(targetMeal?'<div class="destination">Adding to '+pick('via',meals,targetMeal,'targetMeal=this.value')+'</div>':'')+' <form class="lookup" onsubmit="event.preventDefault();$(\'#query\').blur()">'+
     '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>'+
-    '<input type="search" enterkeyhint="search" placeholder="Restaurant, dish or food" aria-label="Restaurant, dish or food" id="query" value="'+esc(query)+'" oninput="newQuery()" autocomplete="off"></form>'+
+    '<input type="search" enterkeyhint="search" placeholder="Food, restaurant or custom order" aria-label="Restaurant, dish or food" id="query" value="'+esc(query)+'" oninput="newQuery()" autocomplete="off"></form>'+
     '<div id="results"></div><div id="packaged"></div>'
 }
 function newQuery(){
-  query=V('query');category='';limit=30;sortBy=0
+  foodFilter='';foodLimit=10;query=V('query');category='';limit=30;sortBy=0
   find()
 }
 function brandSearch(i){
@@ -76,10 +85,12 @@ function brandSearch(i){
 function menuRow(x){
   const {terms,...food}=x
   const id=pool.push(food)-1
+  x=menuValues(x)
   return B('<span><strong>'+esc(x.title)+'</strong><small>'+esc(x.brand)+' · '+(x.archive?'Estimate':esc(x.category))+(x.u==='serving'?'':' · '+esc(x.u))+'</small><span class="macros">'+x.c+' kcal &nbsp;·&nbsp; '+(x.p==null?'Protein unknown':x.p+'g protein')+'</span></span>'+
     '<span class="score">'+(x.p==null?'—':ctp(x.c,x.p))+(x.p?'<small>CTP</small>':'')+'</span>','choose('+id+')','menuRow')
 }
 function find(){
+  if($('#via'))$('#via').setAttribute('aria-label','Meal')
   const out=$('#results'), needle=keywords(query)
   pool=[]
   $('#packaged').innerHTML=''
@@ -88,7 +99,7 @@ function find(){
   const savedHTML=saved.length?'<h3>Saved</h3>'+saved.map(x=>row({...x})).join(''):''
   const commonHTML=common.length?'<h3>Common foods</h3>'+common.map(x=>row({...x})).join(''):''
   if(!query){
-    out.innerHTML='<h3>Restaurant menus</h3><small>3 official menus · 7 archive collections</small><div class="rail">'+brands.map((b,i)=>B(esc(b)+'<small>'+ (menus[b].archive?'Estimate · Archive':menus[b].rows.length+' items · Official')+'</small>','brandSearch('+i+')','brand')).join('')+'</div>'+savedHTML+commonHTML
+    out.innerHTML='<div class="example">'+B(icon('bolt',15)+'Try “Crispy Rice Bowl double chicken”','tryExtra()','textButton')+'</div><h3>Restaurant menus</h3><small>3 official menus · 7 archives · 89,224 USDA foods</small><div class="rail">'+brands.map((b,i)=>B(esc(b)+'<small>'+ (menus[b].archive?'Estimate · Archive':menus[b].rows.length+' items · Official')+'</small>','brandSearch('+i+')','brand')).join('')+'</div>'+savedHTML+commonHTML
     return
   }
   const all=matchMenu(query,'',0), hits=matchMenu(query,category,sortBy)
@@ -100,8 +111,8 @@ function find(){
     html='<div class="heading"><h3>'+esc(single?brand:'Restaurant results')+' <small aria-live="polite">'+hits.length+'</small></h3>'+
       pick('order',sorts,sorts[sortBy],'sortBy=this.selectedIndex;limit=30;find()')+'</div>'
     if(single){
-      html+='<div class="note"><a href="'+esc(meta.source)+'" target="_blank" rel="noopener noreferrer">'+(meta.archive?'Estimate · OpenIntro archive':'Official menu')+' ↗</a>'+
-        (brand==='Sweetgreen'?' &nbsp;·&nbsp; <a target="_blank" rel="noopener noreferrer" href="https://www.sweetgreen.com/nutrition/">Check your location ↗</a>':'')+
+      html+='<div class="note"><a href="'+esc(meta.source)+'" target="_blank" rel="noopener noreferrer">'+(meta.archive?'Estimate · OpenIntro archive':'Official menu')+'</a>'+
+        (brand==='Sweetgreen'?' &nbsp;·&nbsp; <a target="_blank" rel="noopener noreferrer" href="https://www.sweetgreen.com/nutrition/">Check your location</a>':'')+
         '<br>'+(meta.archive?'Older data. Check portions and availability.':'Dec 2026 snapshot · Values may vary by location.')+'</div>'
     }
     if(single&&cats.length>1){
@@ -110,10 +121,21 @@ function find(){
     html+='<div class="menuList">'+hits.slice(0,limit).map(menuRow).join('')+'</div>'
     if(hits.length>limit)html+=B('Show more · '+(hits.length-limit)+' remaining','limit+=30;find()','wide')
   }
-  const chipotle=needle==='chipotle'?'<p>Chipotle’s menu isn’t indexed yet. These are dishes from other restaurants. <a href="https://www.chipotle.com/nutrition-calculator" target="_blank" rel="noopener noreferrer">Chipotle calculator ↗</a></p>':''
-  out.innerHTML=savedHTML+commonHTML+chipotle+html+
-    (!all.length&&!saved.length&&!common.length?'<section><strong>No local match</strong><p>Try a shorter name or enter the numbers from the restaurant’s guide.</p>'+B('Enter nutrition','edit({n:query})','wide')+'</section>':'')+
-    '<div class="more">'+B('Search packaged foods ↗','online()','wide')+'<small>Sends your search to Open Food Facts. Check the label before logging.</small></div>'
+  const chipotle=needle==='chipotle'?'<p>Chipotle’s menu isn’t indexed yet. These are dishes from other restaurants. <a href="https://www.chipotle.com/nutrition-calculator" target="_blank" rel="noopener noreferrer">Chipotle calculator</a></p>':''
+  const useDB=needle.length>=2&&typeof fetch==='function'&&!extraRequest(query).request
+  const db=useDB?databaseHTML():''
+  const brandFirst=single&&keywords(query).includes(keywords(brand))
+  out.innerHTML=savedHTML+commonHTML+chipotle+(brandFirst?html+db:db+html)+
+    (!useDB&&!all.length&&!saved.length&&!common.length?'<section><strong>No local match</strong><p>Try a shorter name or enter the numbers from the restaurant’s guide.</p>'+B('Enter nutrition','edit({n:query})','wide')+'</section>':'')+
+    '<div class="more">'+B('Search packaged foods','online()','wide')+'<small>Sends your search to Open Food Facts. Check the label before logging.</small></div>'
+  lookupFoods()
+  if($('#order'))$('#order').setAttribute('aria-label','Sort results')
+  document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('primary'))))
   const active=$('.filters .primary')
   if(active)active.parentElement.scrollLeft=active.offsetLeft-15
+}
+
+function tryExtra(){
+  $('#query').value='Crispy Rice Bowl double chicken'
+  newQuery()
 }

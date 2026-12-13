@@ -17,3 +17,12 @@ The requested AI description and label photo review, general online recipe and r
 
 ## Maintenance
 Static application in dist, no runtime build. Local browser storage uses the ratio key. Keep existing log and saved arrays compatible. Menu snapshots come from build_menus.py and dist/menus.js. Open Food Facts is optional packaged-food search. Recheck seasonal and regional changes. See REVIEW.md for prior audit. Run node search.test.cjs with jsdom 26 available. Verify the UI separately on iPhone including keyboard, bottom safe area, decimal input, scrolling, long names, and date fields.
+
+## December 2026 update
+The GitHub mirror is AravManchanda15/ratio on main. Keep it private. The Git remote called origin in the hosted workspace is the separate Sites repository. Push tested changes to both and verify the Sites deployment. Never commit actual diary data.
+
+- Manrope headings, DM Sans body, grouped meal icons, week navigation, dials, fixed sheet header and footer. Portion adjustment is independent of ingredient customization. Keep secondary edits collapsed for existing foods.
+- Sweetgreen supports extra portions by tap or phrases like “Crispy Rice Bowl double chicken”. Its default is blackened chicken. The 640 kcal, 28 g base plus the estimated extra yields 790 kcal, 48 g protein. Keep base and extra snapshots separate. FatSecret ingredient estimates and location limits are documented in dist/proteins.js.
+- Search includes 13,224 generic and 76,000 branded USDA records. The user expects everyday dishes such as ramen, quantities, branded labels and realistic defaults. Worker search is local after the data files load. Gram, ounce and USDA measures update macros. Keep daily calculations independent of rounding.
+- The branded build uses the USDA October 29 2026 branded CSV archive as source.zip. Run extract.py, prep.py and final.py in order in a separate scratch directory with pandas and numpy. Copy the resulting foods.json to dist/branded.json. Only use intermediate pickles created by the local build. Generic sources are specified in build_foods.py.
+- Prioritize a hands-on iPhone sweep. Preview relay timed out during this update. Automated jsdom tests are behavioral only. Outstanding service features are described above. User requests parallel work and repeated independent review where useful.

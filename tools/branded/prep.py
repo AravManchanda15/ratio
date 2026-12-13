@@ -1,0 +1,22 @@
+import pandas as pd
+x=pd.read_pickle('branded_food.pkl').join(pd.read_pickle('food.pkl')).join(pd.read_pickle('food_nutrient.pkl')).reset_index()
+x.columns=['fdc_id','brand','gtin','g','category','name','date','p','f','h','k']
+print(x.head(3).to_string())
+print(x.tail(3).to_string())
+print(x.category.value_counts()[:14],len(x.category.unique()))
+x=x.dropna(subset=['gtin','name','brand','p','f','h','k']).sort_values('fdc_id',ascending=False).drop_duplicates('gtin',keep='first')
+expected=4*(x.p+x.h)+9*x.f
+valid=(x.p>=0)&(x.f>=0)&(x.h>=0)&(x.p+x.h+x.f<=103)&(x.k.between(1,910))&(x.g>=1)&(x.k*x.g<=250000)&((x.k-expected).abs()<12+.18*x.k)
+x=x[valid].copy()
+x.brand=x.brand.astype(str).str.strip().str.replace(r'\s+',' ',regex=True)
+x.name=x.name.str.strip().str.replace(r'\s+',' ',regex=True)
+x=x[x.name.str.len().between(3,145)&x.brand.str.len().between(2,70)&~x.name.str.contains(r'\b(?:test|dummy|sample|example|discontinued)\b',case=False)&~x.brand.str.contains(r'\b(?:test|dummy|sample|example|unbranded)\b',case=False)].copy()
+x['product']=x.name.str.lower().str.replace(r"\b\d+(?:[.]\d+)?\s?(?:oz|lb|g|ct|pack|pk|count|grams?|ounces?)\b","",regex=True).str.replace('[^a-z0-9]+','',regex=True)
+x['maker']=x.brand.str.lower().str.replace('[^a-z0-9]+','',regex=True)
+x=x.drop_duplicates(['maker','product'])
+print('quality',len(x),'Categories',x.category.nunique(),'Brands',x.maker.nunique())
+print(x.brand.value_counts()[:20])
+print('ramen examples',x.loc[x.name.str.contains('ramen|ramyun',case=False)].iloc[:12].to_string())
+print('pizza count',len(x.loc[x.name.str.contains(r'\bpizza\b',case=False)]))
+print(x.sample(8).to_string())
+x.to_pickle('candidates.pkl')
