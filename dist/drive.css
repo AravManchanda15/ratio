@@ -1,0 +1,28 @@
+
+#game header{margin:10px 0 20px}
+#game section{margin:16px 0}
+#game #field{position:relative;height:112px;background:repeating-linear-gradient(90deg,#ffffff30 0 1px,transparent 1px 10%),linear-gradient(135deg,#134334,#14322c);border-radius:16px;overflow:hidden;border-right:6px solid var(--a);margin:15px 0}
+#game #field:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 33%,#ffffff1a 33% 34%,transparent 34% 66%,#ffffff1a 66% 67%,transparent 67%)}
+#game #field i{position:absolute;top:0;bottom:0;border-left:2px solid #ffc471}
+#game #field b{position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:50%;width:16px;height:16px;background:var(--a);box-shadow:0 0 18px var(--a)}
+#game #field span{position:absolute;bottom:5px;transform:translateX(-50%);font:700 11px Manrope;color:#ffffff85}
+#game button.wide{justify-content:space-between;font-size:16px;text-align:left;min-height:54px}
+#game button strong{color:var(--a)}
+#game button small{display:block}
+#game .tag{font-size:11px;letter-spacing:.12em;color:var(--a)}
+#game .facts{line-height:1.65}
+#game h2{margin:14px 0}
+#game #plays{font-size:12px;color:#bdc8c6}
+#game summary{font-size:14px}
+#game a{display:inline-block;padding:10px 0}
+#game #perks small{line-height:1.5}
+#game .split{display:flex;gap:6px;margin:14px 0}
+#game .split button{flex:1;font-size:14px}
+#game .yes{color:var(--a)}
+#game .no{color:#ff9595}
+#game .detail{line-height:1.55}
+#game #plays{overflow-wrap:anywhere}
+#game .tag{letter-spacing:.06em}
+#game .row{gap:6px;font-size:14px}
+
+#mast .checkFood{margin-left:auto;margin-right:8px;background:none;font-size:14px;gap:6px;padding:0 8px}

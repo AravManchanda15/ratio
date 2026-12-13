@@ -1,6 +1,16 @@
 const {JSDOM}=require('jsdom'),assert=require('node:assert/strict')
 const read=f=>require('fs').readFileSync('dist/'+f,'utf8')
-const w=new JSDOM(read('drive.html').replace(/<script src="(\w+.js)"><\/script>/g,(_,f)=>'<script>'+read(f)+'</script>'),{runScripts:'dangerously',url:'https://example.org',beforeParse(w){w.scrollTo=()=>{}}}).window
+const html=read('index.html').replace(/<script src="(\w+.js)"><\/script>/g,(_,f)=>'<script>'+read(f)+'</script>')
+const w=new JSDOM(html,{runScripts:'dangerously',url:'https://example.org',beforeParse(w){w.scrollTo=()=>{}}}).window
+const clickTab=i=>w.document.querySelectorAll('nav button')[i].click()
+clickTab(4)
+assert.equal(w.document.querySelector('nav [aria-current]').textContent,'Drive')
+assert.ok(w.document.querySelector('script[src="bank.js"]'))
+for(const f of ['bank.js','perks.js','drive.js']){
+ const script=w.document.createElement('script')
+ script.textContent=read(f)
+ w.document.head.append(script)
+}
 const run=s=>w.eval(s), body=()=>w.document.body.textContent.split('const bank=')[0]
 const bank=run('bank.flat()')
 assert.ok(bank.length>6000)
@@ -13,17 +23,23 @@ for(const row of bank){
 }
 console.log(bank.length,'question rows checked')
 function play(lane,hit){
- w.ask(lane)
+ w.askRoute(lane)
  run(hit?'answer(choices.indexOf(question[2]))':'answer(choices.findIndex(c=>c!==question[2]))')
  assert.match(body(),hit?/Correct ·/:/Incorrect ·/)
  if(!hit)assert.ok(body().includes('Correct answer · '+run('question[2]')))
- w.document.querySelector('main button.primary').click()
+ w.document.querySelector('#game button.primary').click()
 }
 w.start()
-w.ask(0)
-w.document.querySelector('main button:last-child').click()
+w.askRoute(0)
+const question=w.document.querySelector('#game h2').textContent
+clickTab(0)
+assert.ok(w.document.querySelector('#game').hidden)
+assert.ok(w.document.querySelector('.dashboard'))
+clickTab(4)
+assert.equal(w.document.querySelector('#game h2').textContent,question)
+w.document.querySelector('#game button:last-child').click()
 assert.equal(run('audible'),false)
-w.ask(2);w.narrow()
+w.askRoute(2);w.narrow()
 assert.equal(run('choices.length'),2)
 assert.ok(run('choices.includes(question[2])'))
 for(let i=0;i<run('situations.length');i++){
@@ -43,7 +59,7 @@ assert.match(body(),/Turnover on downs/)
 run('scenario=3;start()')
 play(0,true)
 assert.match(body(),/Field goal · Win/)
-w.document.querySelector('main button.primary').click()
+w.document.querySelector('#game button.primary').click()
 assert.match(body(),/Win · 3 points/)
 run('scenario=5;start()')
 play(0,true)

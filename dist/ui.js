@@ -11,10 +11,16 @@ function render(){
   pool=[]
   document.body.style.setProperty('--a',S.accent)
   document.body.className=S.motion?'':'still'
-  $('#mast').innerHTML='<div class="logo">'+mark+'Ratio</div>'+tool(page===3?'close':'settings',page===3?'Close settings':'Settings',page===3?'go(0)':'go(3)','circle')
-  $('nav').innerHTML=[['diary','Diary','go(0)',0],['search','Search','go(1)',1],['add','Log','add()'],['trends','Trends','go(2)',2],['check','Check',"edit({},'check')"]].map(([k,t,f,n])=>
+  $('#mast').innerHTML='<div class="logo">'+mark+'Ratio</div>'+B(icon('check',19)+'Check',"edit({},'check')",'checkFood')+tool(page===3?'close':'settings',page===3?'Close settings':'Settings',page===3?'go(0)':'go(3)','circle')
+  $('nav').innerHTML=[['diary','Diary','go(0)',0],['search','Search','go(1)',1],['add','Log','add()'],['trends','Trends','go(2)',2],['drive','Drive','go(4)',4]].map(([k,t,f,n])=>
     B(icon(k,k==='add'?29:23)+'<span>'+t+'</span>',f,k==='add'?'fab':n===page?'active':'')).join('')
-  $('main').innerHTML=[home,search,trends,settings][page]()
+  $('main').hidden=page===4
+  $('#game').hidden=page!==4
+  if(page===4){
+    $('main').innerHTML=''
+    openDrive()
+  }else $('main').innerHTML=[home,search,trends,settings][page]()
+  if(page!==4&&location.hash==='#drive')history.replaceState(null,'',location.pathname+location.search)
   $('nav .active')?.setAttribute('aria-current','page')
   if($('#period'))$('#period').setAttribute('aria-label','Trend period')
   document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('primary'))))
@@ -110,8 +116,34 @@ function settings(){
     section('color','Appearance',toggle('motion','Motion')+toggle('bars','Progress dials')+
       '<p>Accent</p><div class="swatches">'+['#95f5ca','#c4fa65','#94cfff','#b6a5ff','#eeeeee'].map((c,i)=>'<button aria-label="'+['Mint','Lime','Sky','Iris','Pearl'][i]+'" style="--swatch:'+c+'" onclick="clearTimeout(timer);document.querySelector(&quot;aside&quot;).textContent=&quot;&quot;;S.accent=&quot;'+c+'&quot;;document.body.style.setProperty(&quot;--a&quot;,S.accent);save()"></button>').join('')+'</div>')+
     section('data','Data & export','<p>Your diary stays in this browser. Clearing site data removes it. CSV includes your logged entries.</p>'+B(icon('data')+'Export CSV','csv()','wide'))+
-    section('target','The Drive','<a href="drive.html">Play NFL trivia ↗</a><p>Practice or unlock three perks with today’s diary.</p>')+
+    section('target','The Drive','<button onclick="go(4)">Play NFL trivia</button><p>Practice or unlock three perks with today’s diary.</p>')+
     section('info','About Ratio','<p>CTP is calories divided by protein in grams. Lower is better. Unknown carbs or fat leave totals blank.</p><p>Menus are US snapshots. Archive foods and extra protein portions are estimates. No automatic device sync, AI, label scans or live recipe lookup.</p>')
 }
+const driveFiles=['bank.js','perks.js','drive.js']
+let driveLoading=false
+async function openDrive(){
+  if(driveLoading)return
+  if(!driveFiles.length){
+    if($('#situation'))lobby(practice)
+    return
+  }
+  driveLoading=true
+  $('#game').innerHTML='<h1>The Drive</h1><p>Loading NFL trivia…</p>'
+  try{
+    while(driveFiles.length){
+      await new Promise((resolve,reject)=>{
+        const script=document.createElement('script')
+        script.src=driveFiles[0]
+        script.onload=resolve
+        script.onerror=reject
+        document.head.append(script)
+      })
+      driveFiles.shift()
+    }
+  }catch{
+    $('#game').innerHTML='<p>Couldn’t load the game.</p>'+B('Try again','openDrive()','wide')
+  }finally{driveLoading=false}
+}
+if(location.hash==='#drive')page=4
 render()
 startSetup()

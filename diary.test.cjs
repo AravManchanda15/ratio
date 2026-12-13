@@ -79,7 +79,7 @@ test('Lunch stays targeted, quick calories raise daily CTP, and CSV preserves un
 
 test('Checker uses default and customized goal boundaries without logging', t => {
   const { el, click, set, data } = diary(t)
-  const open = () => click('nav button:last-child')
+  const open = () => click('#mast .checkFood')
   const color = () => el('.calc b span').style.color
   open()
   set('#c', 100); set('#p', 0)
@@ -94,7 +94,7 @@ test('Checker uses default and customized goal boundaries without logging', t =>
   const red = color()
   assert.equal(new Set([green, yellow, red]).size, 3)
   click('dialog footer .primary')
-  click('#mast button')
+  click('#mast .circle')
   click('.setting summary')
   set('#goal', 155); set('#cal', 2400); set('#low', 12); set('#high', 18)
   click('.setting form button')
