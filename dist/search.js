@@ -46,7 +46,7 @@ function oneEdit(a,b){
     (a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))
 }
 function spelling(w){
-  if(!/^[a-z]{5,24}$/.test(w)||menuWords.has(w))return ''
+  if(!/^[a-z]{5,24}$/.test(w)||menuWords.has(w)||foodWords.has(w)||foodWords.has(w.replace(/s$/,'')))return ''
   let suggestion=''
   for(const term of menuWords){
     if(term.length<5||!oneEdit(w,term))continue
@@ -132,8 +132,9 @@ function menuSearch(q){
     if(suggestion!==dish){relatedQuery=suggestion;all=searchDish(suggestion)}
   }
   if(request)all=all.filter(x=>requestedProtein(x,request)).map(x=>({...x,request}))
-  const priority=brand||corrections.length||all.some(x=>compact(x.title)===compact(dish))||
-    (dish.length>=5&&all.length<=8&&all.some(x=>keywords(x.title).split(' ').includes(dish)))
+  const menuOnly=relatedQuery.split(' ').some(w=>w.length>=3&&menuWords.has(w)&&!foodWords.has(w)&&!foodWords.has(w.replace(/s$/,'')))
+  const priority=brand||corrections.some(c=>/→ [A-Z]/.test(c))||(menuOnly&&(all.some(x=>compact(x.title)===compact(dish))||
+    (dish.length>=5&&all.length<=8&&all.some(x=>keywords(x.title).split(' ').includes(dish)))))
   return {all,priority,corrections,relatedQuery:request?'':relatedQuery,requestedBrand:brand}
 }
 // Keep related dishes clearly separated from direct matches. Preserve
