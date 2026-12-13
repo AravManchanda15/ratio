@@ -9,7 +9,7 @@ const sleep=ms=>new Promise(res=>setTimeout(res,ms))
 test('USDA index, unit conversion and edited snapshots',async t=>{
  const generic=JSON.parse(read('foods.json')),branded=JSON.parse(read('branded.json'))
  const all=[...generic,...branded]
- assert.equal(new Set(all.map(r=>r[6])).size,89224)
+ assert.equal(new Set(all.map(r=>r[6])).size,87070)
  assert.ok(all.every(r=>r[0].length&&Number.isFinite(r[2])&&Number.isFinite(r[3])))
  console.log('Rows',generic.length,branded.length)
  const errors=[]

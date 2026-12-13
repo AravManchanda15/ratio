@@ -195,7 +195,7 @@ function menuValues(x){
 function sourceLine(x){
   if(!x.src)return ''
   if(!/^https:\/\//.test(x.src))return '<p>'+esc(x.src)+'</p>'
-  const name=x.fdc?(x.maker?'USDA · Product label':'Estimate · USDA'):x.archive?'Estimate · OpenIntro archive':x.src.includes('/bentonville/')?'Sweetgreen · Bentonville':x.brand?esc(x.brand)+' nutrition':'Open Food Facts'
+  const name=x.fdc?(x.maker?'USDA · Product label':'USDA lab data'):x.archive?'Estimate · OpenIntro archive':x.src.includes('/bentonville/')?'Sweetgreen · Bentonville':x.brand?esc(x.brand)+' nutrition':'Open Food Facts'
   return '<p class="source"><a target="_blank" rel="noopener noreferrer" href="'+esc(x.src)+'">'+name+'</a>'+
     (x.category&&!x.archive?' · '+esc(x.category):'')+(x.p==null?' · Enter protein from the label.':'')+'</p>'
 }
@@ -231,7 +231,7 @@ function find(){
   const savedHTML=saved.length?'<h3>Saved</h3>'+saved.map(x=>row({...x})).join(''):''
   const commonHTML=common.length?'<h3>Common foods</h3>'+common.map(x=>row({...x})).join(''):''
   if(!query){
-    out.innerHTML='<div class="example">'+B(icon('bolt',15)+'Try “Crispy Rice Bowl double chicken”','tryExtra()','textButton')+'</div><h3>Restaurant menus</h3><small>3 official menus · 7 archives · 89,224 USDA foods</small><div class="rail">'+brands.map((b,i)=>B(esc(b)+'<small>'+ (menus[b].archive?'Estimate · Archive':menus[b].rows.length+' items · Official')+'</small>','brandSearch('+i+')','brand')).join('')+'</div>'+savedHTML+commonHTML
+    out.innerHTML='<div class="example">'+B(icon('bolt',15)+'Try “Crispy Rice Bowl double chicken”','tryExtra()','textButton')+'</div><h3>Restaurant menus</h3><small>'+menuSummary()+' · 87,070 USDA foods</small><div class="rail">'+brands.map((b,i)=>B(esc(b)+'<small>'+ (menus[b].archive?'Estimate · Archive':menus[b].rows.length+' items · Official')+'</small>','brandSearch('+i+')','brand')).join('')+'</div>'+savedHTML+commonHTML
     return
   }
   const result=menuSearch(query), {all,priority,corrections}=result, hits=matchMenu(query,category,sortBy,all)
@@ -282,6 +282,10 @@ function find(){
   if(active)active.parentElement.scrollLeft=active.offsetLeft-15
 }
 
+function menuSummary(){
+  const official=brands.filter(b=>!menus[b].archive).length
+  return official+' official menus · '+(brands.length-official)+' archives'
+}
 function tryExtra(){
   $('#query').value='Crispy Rice Bowl double chicken'
   newQuery()

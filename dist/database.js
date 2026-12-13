@@ -95,7 +95,7 @@ function showFoods({seq,total,rows,related=[],relatedTotal=0,ready,unavailable})
   const status=ready<2?'<p>Loading more foods…</p>':unavailable.length?'<p>Some foods could not load.</p>'+B('Retry','foodQuery=null;lookupFoods()'):''
   const list=(from,to)=>'<div class="menuList">'+dbResults.slice(from,to).map((x,j)=>{
     const i=from+j
-    return B('<span><strong>'+esc(combined[i][0])+'</strong><small>'+esc(x.maker||'Estimate')+' · '+(x.s===1?'':x.s+' × ')+esc(x.u)+'</small>'+
+    return B('<span><strong>'+esc(combined[i][0])+'</strong><small>'+esc(x.maker||'USDA')+' · '+(x.s===1?'':x.s+' × ')+esc(x.u)+'</small>'+
     '<span class="macros">'+fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g protein</span></span><span class="score">'+ctp(x.c,x.p)+(x.p?'<small>CTP</small>':'')+'</span>',
     'chooseDatabase('+i+')','menuRow')
   }).join('')+'</div>'

@@ -1,6 +1,6 @@
 import pandas as pd
 x=pd.read_pickle('branded_food.pkl').join(pd.read_pickle('food.pkl')).join(pd.read_pickle('food_nutrient.pkl')).reset_index()
-x.columns=['fdc_id','brand','gtin','g','category','name','date','p','f','h','k']
+x.columns=['fdc_id','brand','gtin','g','category','unit','name','date','p','f','h','k']
 print(x.head(3).to_string())
 print(x.tail(3).to_string())
 print(x.category.value_counts()[:14],len(x.category.unique()))
