@@ -19,7 +19,7 @@ function planEditor(type){
     F('gap','Target deficit (kcal)',plan.gap??S.cutDefaults?.gap,'number','required'):
     F('pack','Protein target (g)',plan.pack??S.packGoal??goalsFor(day).goal,'number','required')
   sheet(modes[type]+' · '+friendly(day),'<form id="planForm" onsubmit="return false" data-enter="#applyPlan">'+
-    (cut?'<p>Estimated deficit = full-day burn − calories logged so far.</p>':'')+
+    (cut?'<p>Intake target = daily burn − target deficit. Today shows what’s left; finished days show the actual deficit.</p>':'')+
     fields+'<p id="planFeedback" aria-live="polite"></p><p>Applies to this date and sets the default for new '+modes[type]+' days. Previous dates keep their targets.</p></form>',
     '<button type="button" id="applyPlan" class="primary wide">Apply '+modes[type]+'</button>')
   const form=$('#planForm')
@@ -62,13 +62,16 @@ function summaryFor(plan,a,protein,ratio,calories){
   const [c,p]=total(a)
   const duo=(l,r)=>'<div class="stats duo '+(!S.bars?'plain':'')+'">'+l+r+'</div>'
   if(plan.type===1){
-    const target=plan.burn-plan.gap,delta=plan.burn-c
-    const pair=(name,value,note)=>'<div><span>'+name+'</span><strong>'+value+'</strong><small>'+note+'</small></div>'
-    return '<div class="balance">'+pair('Calories eaten',fmt(c),'Target '+fmt(target)+' kcal')+
-      pair(a.length&&delta<0?'Est. surplus':'Est. deficit',a.length?fmt(Math.abs(delta)):'—','Target deficit '+plan.gap+' kcal')+'</div>'+
-      '<div class="goalLine">'+B(icon('settings',16)+'Burn '+plan.burn+' kcal','planEditor(1)','textButton')+
-      '<small>'+fmt(Math.abs(target-c))+(c>target?' over intake target':' kcal left')+'</small></div>'+
-      '<div class="minor"><span>Protein '+fmt(p)+'g</span><span>CTP '+ctp(c,p)+'</span></div>'
+    // Today's intake is partial, so show what's left and the deficit you're on pace
+    // for. Burn minus eaten is only an actual deficit for a finished (past) day.
+    const target=plan.burn-plan.gap,left=target-c,when=day<date()?-1:day>date()?1:0
+    const cal=gauge(c>target?'Over target':'Left to target',fmt(Math.abs(left)),fmt(c)+' / '+fmt(target)+' kcal',c/target,'#b6a5ff')
+    const deficit=plan.burn-Math.max(c,when?c:target)
+    const note=when<0?(a.length?(deficit<0?'Surplus '+fmt(-deficit):'Deficit '+fmt(deficit))+' kcal':'Nothing logged'):
+      when>0?'Planned deficit '+fmt(plan.gap)+' kcal':
+      c<=target?'On pace · '+fmt(plan.gap)+' kcal deficit if you stop at target':(deficit<0?'Projected surplus '+fmt(-deficit):'Projected deficit '+fmt(deficit))+' kcal'
+    return duo(protein,cal)+'<div class="goalLine">'+B(icon('settings',16)+'Burn '+plan.burn+' kcal','planEditor(1)','textButton')+'<small>'+note+'</small></div>'+
+      '<div class="minor"><span>Daily CTP &nbsp; <strong>'+ctp(c,p)+'</strong></span></div>'
   }
   return duo(protein,plan.type===2?ratio:calories)+
     (plan.type===2?'<div class="goalLine">'+B(icon('settings',16)+'Goal '+plan.pack+'g','planEditor(2)','textButton')+'<small>'+fmt(c)+' kcal eaten</small></div>':
@@ -77,8 +80,8 @@ function summaryFor(plan,a,protein,ratio,calories){
 function dayLabel(d,c){
   const plan=planFor(d)
   if(!plan.type)return ''
-  const delta=plan.burn-c
-  return '<small>'+modes[plan.type]+(plan.type===1&&list(d).length?' · Est. '+fmt(Math.abs(delta))+' kcal '+(delta<0?'surplus':'deficit'):plan.type===2?' · Goal '+plan.pack+'g':'')+'</small>'
+  const delta=plan.burn-c,target=plan.burn-plan.gap
+  return '<small>'+modes[plan.type]+(plan.type===1&&list(d).length?(d===date()?' · '+fmt(Math.abs(target-c))+' kcal '+(c>target?'over target':'to target'):' · '+fmt(Math.abs(delta))+' kcal '+(delta<0?'surplus':'deficit')):plan.type===2?' · Goal '+plan.pack+'g':'')+'</small>'
 }
 
 // Optional one-time setup via a URL fragment. Remove it before any navigation.
