@@ -135,6 +135,11 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   }
   sheet(title,'<form id="entry">'+body+'</form>',actions)
   const form=$('#entry')
+  if(x.assumptions&&review){
+    const note=document.createElement('p')
+    note.textContent=x.assumptions
+    $('#nutrients').after(note)
+  }
   if(x.parts&&review){
     const btn=document.createElement('button')
     btn.type='button'

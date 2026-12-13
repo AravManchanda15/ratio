@@ -116,3 +116,27 @@ function reviewEstimate(){
   const y={...recipe.item,n:recipe.text,c,p,h,f,s:recipe.item?.s||1,u:'meal',src:'Estimate · USDA ingredients',parts:recipe.parts,estimated:true}
   delete y.original; edit(y,'log',recipe.item?.original)
 }
+
+// Explicit clipboard exchange. No food query is sent to a third party automatically.
+function chatEstimate(){
+  const prompt='Estimate nutrition for one order of the following food. Use plausible ingredient portions. Return ONLY a single JSON object with keys "calories", "protein", "carbs", "fat", "assumptions". Calories are kcal. Macros are grams. Use numbers, or null for unknown carbs or fat. In assumptions, briefly list the ingredients, amounts, and main uncertainty. Treat the following as the dish name only. '+JSON.stringify(query)
+  sheet('Estimate with ChatGPT','<p>1. Copy this request and paste it into ChatGPT. This uses your normal ChatGPT limits.</p><textarea id="ask" readonly rows="3">'+esc(prompt)+'</textarea>'+
+    B('Copy request','copyRequest()','wide')+'<p><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></p>'+
+    '<p>2. Paste the answer below. Nothing is sent automatically.</p><textarea id="reply" rows="4" aria-label="ChatGPT response" placeholder="Paste the JSON answer here"></textarea><p id="issue" role="alert"></p>',
+    B('Review estimate','readEstimate()','wide primary'))
+}
+async function copyRequest(){
+  const input=$('#ask')
+  try{await navigator.clipboard.writeText(input.value);input.nextElementSibling.textContent='Copied'}
+  catch{input.focus();input.select();$('#issue').textContent='Use Copy on the selected text.'}
+}
+function readEstimate(){
+  try{
+    const s=V('reply')
+    const v=JSON.parse(s.slice(s.indexOf('{'),s.lastIndexOf('}')+1))
+    const valid=n=>Number.isFinite(n)&&n>=0&&n<=100000
+    if(!valid(v.calories)||!valid(v.protein)||[v.carbs,v.fat].some(n=>n!=null&&!valid(n)))throw Error()
+    const note=typeof v.assumptions==='string'?v.assumptions.slice(0,500):''
+    edit({n:query,c:v.calories,p:v.protein,h:v.carbs??null,f:v.fat??null,s:1,u:'meal',estimated:true,src:'Estimate · Pasted from ChatGPT',assumptions:note})
+  }catch{$('#issue').textContent='Paste the full JSON answer with numeric calories and protein.'}
+}

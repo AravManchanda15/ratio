@@ -29,3 +29,4 @@ The GitHub mirror is AravManchanda15/ratio on main. Keep it private. The Git rem
 
 ## Ingredient fallback
 Find food offers Estimate from ingredients for USDA searches. dist/estimate.js matches common food names and meal patterns against USDA IDs and proposes editable grams. No AI or paid API calls. Pulled pork breakfast burrito assumes 85 g braised shoulder, 70 g flour tortilla, 100 g scrambled egg and 28 g cheddar. Only selected ingredients count. Arbitrary descriptions can miss ingredients. Confirm before logging and preserve the chosen weights. The user prefers an option to use ChatGPT directly without separate API billing.
+The separate ChatGPT button copies a request and accepts a pasted JSON reply. A person must send and return the request and review the result. It never uses a subscription automatically.
