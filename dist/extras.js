@@ -46,7 +46,7 @@ function extraControls(x,id){
     '<select id="extra" aria-label="Double protein">'+
     '<option value="">'+(id?'No extra':main?'Other protein':'Double protein · Choose ingredient')+'</option>'+
     options.map(o=>'<option value="'+o.id+'" '+(id===o.id?'selected':'')+'>'+o.name+'</option>').join('')+
-    '</select></div><div id="extraInfo" aria-live="polite"></div><label id="weightBox" hidden>Extra grams<input type="number" inputmode="decimal" id="extraGrams" min="1" max="2000" step="any"></label>'
+    '</select></div><div id="extraInfo" aria-live="polite"></div><label id="weightBox" hidden>Extra grams<input type="text" data-num autocomplete="off" inputmode="decimal" id="extraGrams" min="1" max="2000"></label>'
 }
 function toggleDouble(){
   const select=$('#extra')
@@ -86,7 +86,7 @@ function withExtra(y,x){
   delete y.extra
   delete y.base
   if(!ref)return y
-  const grams=+input.value||parseFloat(ref.unit)
+  const grams=+decimal(input.value)||parseFloat(ref.unit)
   const p={...ref,grams,unit:grams+' g'}
   const base={n:y.n}
   for(const k of keys){

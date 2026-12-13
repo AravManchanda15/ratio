@@ -88,7 +88,7 @@ function stepper(x){
     '<div><strong>Servings</strong><small id="unitNote">'+esc(x.u&&x.u!=='serving'?x.u:'')+'</small></div>'
   return '<div class="portion">'+unit+
     '<div class="adjust">'+tool('minus','Decrease by a quarter','step(-0.25)')+
-    '<input id="s" aria-label="Servings" value="'+(x.s??1)+'" required min="0.001" max="10000" step="any" type="number" inputmode="decimal" onfocus="this.select()">'+
+    '<input id="s" aria-label="Servings" value="'+(x.s??1)+'" required min="0.001" max="10000" data-num type="text" autocomplete="off" inputmode="decimal" onfocus="this.select()">'+
     tool('add','Increase by a quarter','step(0.25)')+'</div></div>'
 }
 function setPortion(n){
@@ -119,7 +119,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   const details=review?'<details id="correction"><summary>'+icon('manual',16)+'Edit nutrition</summary>'+inputs+'</details>':inputs
   const amount=stepper(x)
   const customize=!q&&!check
-  const footer=(label,value,cls='primary')=>'<button form="entry" class="wide '+cls+'" value="'+value+'">'+label+'</button>'
+  const footer=(label,value,cls='primary')=>'<button type="button" data-for="entry" class="wide '+cls+'" value="'+value+'">'+label+'</button>'
   const submit=footer(lib?'Save to library':i>=0?'Save changes':'Log food','submit')
   const remove=i<0?'':B(icon('trash',17)+'Delete','','danger')
   let body,actions=submit
@@ -141,10 +141,10 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   }
   const existing=S.saved.findIndex(y=>y.n===x.n&&keys.every(k=>y[k]===x[k])&&y.s===x.s)
   if(!lib&&!q&&!check){
-    actions='<div class="submitRow">'+submit+'<button form="entry" value="copy" class="tool bookmark'+(existing>=0?' marked':'')+
+    actions='<div class="submitRow">'+submit+'<button type="button" data-for="entry" value="copy" class="tool bookmark'+(existing>=0?' marked':'')+
       '" aria-label="Save to library">'+icon('save',23)+'</button></div>'
   }
-  sheet(title,'<form id="entry">'+body+'</form>',actions)
+  sheet(title,'<form id="entry" onsubmit="return false" data-enter="'+(check?'':'dialog footer .primary')+'">'+body+'</form>',actions)
   const form=$('#entry')
   if(x.assumptions&&review){
     const note=document.createElement('p')
@@ -227,11 +227,18 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     let d=e.target.closest('details')
     if(d)d.open=true
   },true)
-  if(check)form.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}}
   if(i>=0)D.querySelector('.danger').onclick=()=>{const j=at();if(j<0)return sheetError('This entry was already removed.');change(()=>store().splice(j,1),'Deleted')}
-  form.onsubmit=e=>{
-    e.preventDefault()
-    const y=read(),copy=e.submitter?.value==='copy'
+  let bigOk=false
+  form.addEventListener('input',()=>{bigOk=false})
+  for(const btn of D.querySelectorAll('[data-for="entry"]'))btn.onclick=()=>{if(ready(form))run(btn)}
+  function run(submitter){
+    const y=read(),copy=submitter?.value==='copy'
+    // Soft check: very large servings are usually a typo (grams typed as servings).
+    if(!copy&&!check&&!q&&y.s>50&&!y.measures?.length&&!bigOk){
+      bigOk=true
+      $('#preview').innerHTML='<small class="error">'+esc(y.s)+' servings is a lot. Tap again to log it anyway.</small>'
+      return
+    }
     if(check)return edit({c:y.c,p:y.p,n:''},'manual')
     if(copy||lib){delete y.d;delete y.m}
     if(copy&&S.saved.some(item=>item.n===y.n&&item.s===y.s&&keys.every(k=>item[k]===y[k]))){

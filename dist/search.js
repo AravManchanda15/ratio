@@ -199,7 +199,7 @@ function sourceLine(x){
     (x.category&&!x.archive?' · '+esc(x.category):'')+(x.p==null?' · Enter protein from the label.':'')+'</p>'
 }
 function search(){
-  return targetDate()+'<h1>Find food</h1>'+(targetMeal?'<div class="destination">Adding to '+pick('via',meals,targetMeal,'targetMeal=this.value')+'</div>':'')+' <form class="lookup" onsubmit="event.preventDefault();$(\'#query\').blur()">'+
+  return targetDate()+'<h1>Find food</h1>'+(targetMeal?'<div class="destination">Adding to '+pick('via',meals,targetMeal,'targetMeal=this.value')+'</div>':'')+' <form class="lookup" data-enter="" onsubmit="return false">'+
     '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>'+
     '<input type="search" enterkeyhint="search" placeholder="Food, restaurant or custom order" aria-label="Restaurant, dish or food" id="query" value="'+esc(query)+'" oninput="newQuery()" autocomplete="off"></form>'+
     '<div id="results"></div><div id="packaged"></div>'

@@ -18,10 +18,10 @@ function planEditor(type){
   const fields=cut?calculator()+F('burn','Daily burn (kcal) · editable',plan.burn??S.cutDefaults?.burn,'number','required')+
     F('gap','Target deficit (kcal)',plan.gap??S.cutDefaults?.gap,'number','required'):
     F('pack','Protein target (g)',plan.pack??S.packGoal??goalsFor(day).goal,'number','required')
-  sheet(modes[type]+' · '+friendly(day),'<form id="planForm">'+
+  sheet(modes[type]+' · '+friendly(day),'<form id="planForm" onsubmit="return false" data-enter="#applyPlan">'+
     (cut?'<p>Estimated deficit = full-day burn − calories logged so far.</p>':'')+
     fields+'<p id="planFeedback" aria-live="polite"></p><p>Applies to this date and sets the default for new '+modes[type]+' days. Previous dates keep their targets.</p></form>',
-    '<button form="planForm" class="primary wide">Apply '+modes[type]+'</button>')
+    '<button type="button" id="applyPlan" class="primary wide">Apply '+modes[type]+'</button>')
   const form=$('#planForm')
   function check(){
     const valid=cut?+V('gap')>0&&+V('burn')>+V('gap'):+V('pack')>0
@@ -38,9 +38,8 @@ function planEditor(type){
     for(const node of form.querySelectorAll('#calc input,#calc select'))node.oninput=()=>updateEstimate(true)
   }
   form.oninput=check
-  form.onsubmit=e=>{
-    e.preventDefault()
-    if(!check())return
+  $('#applyPlan').onclick=()=>{
+    if(!ready(form)||!check())return
     change(()=>{
       S.plans??={}
       const values=cut?{burn:+V('burn'),gap:+V('gap')}:{pack:+V('pack')}
