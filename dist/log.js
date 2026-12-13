@@ -183,6 +183,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
       panel.innerHTML='<small>Calories per gram of protein</small><b>'+(known?ctp(y.c,y.p):'—')+'</b><small>Lower is better</small>'
       return
     }
+    if(y.measures)D.querySelectorAll('.adjust button').forEach((btn,i)=>btn.setAttribute('aria-label',(i?'Increase':'Decrease')+' by '+(y.u==='Grams'?'10 grams':'a quarter')))
     if(customize)extraInfo(x,y)
     if(review){
       const name=y.base?.n||y.n

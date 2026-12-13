@@ -1,8 +1,8 @@
 // Main-menu recipes determine the default add-on. Portion nutrition is secondary data.
 const primaryProteins={
-  chicken:['Harvest Bowl','Chicken Pesto Parm','Kale Caesar','Guacamole Greens','Chicken Sesame Crunch','Classic Chicken Caesar','Cali Chicken Club','Chicky Chicky Parm Parm',"JJ's Diner"],
-  blackened:['Crispy Rice Bowl','Chicken Avocado Ranch','Chicken Jalapeño Ranch','Buffalo Chicken'],
-  steak:['Steak Honey Crunch'],salmon:['Omega Glow'],tofu:['Shroomami','Literally The Best Ever']
+  chicken:['RANCHY CHICKEN + RICE','LITTLE HARVEST','Mini Mezze','Harvest Bowl','Chicken Pesto Parm','Kale Caesar','Guacamole Greens','Chicken Sesame Crunch','Classic Chicken Caesar','Cali Chicken Club','Chicky Chicky Parm Parm',"JJ's Diner"],
+  blackened:['Hot Honey Chicken','Crispy Rice Bowl','Chicken Avocado Ranch','Chicken Jalapeño Ranch','Buffalo Chicken'],
+  steak:['Steak Honey Crunch','Caramelized Garlic Steak'],salmon:['Omega Glow','Miso Glazed Salmon'],tofu:['Shroomami','Literally The Best Ever']
 }
 const types={poultry:'chicken',blackened:'chicken',seasoned:'beef',sirloin:'steak',pulled:'pork',fish:'salmon',firm:'tofu',boiled:'egg'}
 function mainProtein(x){
@@ -19,7 +19,7 @@ function mainProtein(x){
   return options.find(([,pattern])=>pattern.test(name))?.[0]||''
 }
 function available(x){
-  return x.brand==='Sweetgreen'?[...proteinPortions,...generalPortions.filter(p=>!['poultry','fish','firm','sirloin','boiled'].includes(p.id))]:generalPortions
+  return x.brand==='Sweetgreen'?[...proteinPortions,...generalPortions.filter(p=>p.id===mainProtein(x)||!['poultry','fish','firm','sirloin','boiled'].includes(p.id))]:generalPortions
 }
 function portion(id){return [...generalPortions,...proteinPortions].find(o=>o.id===id)}
 function extraRequest(q){

@@ -33,3 +33,6 @@ The separate ChatGPT button copies a request and accepts a pasted JSON reply. A 
 
 ## Double protein is a general meal feature
 Sweetgreen was an example. Keep protein controls visible outside Edit nutrition across the diary, including restaurant archives, database results, manual and saved foods. Use one matching portion, never double the entire meal. Offer a picker for unidentified ingredients. Taco Bell Beef Quesarito uses an assumed 56 g of USDA seasoned ground beef (2706393). Show the estimate, its source, removable portion and editable grams. Preserve both the base and the chosen add-on on save. Keep the Quesarito regression test alongside Sweetgreen tests.
+
+## Optional NFL experiment
+drive.html is an isolated 21-question practice prototype, without diary access. The user wants a creative, non-generic connection between nutrition goals and NFL trivia from the 2010 season onward. Eight concepts were compared including roster drafting, mystery film, timelines, player journeys, grids, survivor picks and playoffs. The Drive makes question choice a football decision. Sample perks are available in practice. Before any diary integration keep it opt-in, use yesterday's completed goals and an adjustable target range, no rewards for undereating or extra protein beyond goal, no streak penalties. Expand and source-check the question bank before a daily release.

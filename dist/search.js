@@ -32,6 +32,11 @@ const catalog = brands.flatMap(brand=>{
 let query='',category='',sortBy=0,limit=30
 const sorts=['Menu order','Lowest CTP','Most protein','Fewest kcal']
 function matchMenu(q,cat,order){
+  const literal=normalize(q)
+  if(/double|extra/.test(literal)){
+    const exact=catalog.filter(x=>(!cat||x.category===cat)&&[normalize(x.title),normalize(x.n)].includes(literal))
+    if(exact.length)return exact
+  }
   const {base,request}=extraRequest(q)
   const needle=keywords(base||q)
   if(!needle&&!request)return []
@@ -127,7 +132,7 @@ function find(){
   const db=useDB?databaseHTML():''
   const brandFirst=single&&keywords(query).includes(keywords(brand))
   out.innerHTML=savedHTML+commonHTML+chipotle+(brandFirst?html+db:db+html)+
-    (!useDB&&!all.length&&!saved.length&&!common.length?'<section><strong>No local match</strong><p>Try a shorter name or enter the numbers from the restaurant’s guide.</p>'+B('Enter nutrition','edit({n:query})','wide')+'</section>':'')+
+    (!useDB&&!all.length&&!saved.length&&!common.length?'<section><strong>No local match</strong><p>Try a shorter name or enter the numbers from the restaurant’s guide.</p>'+B('Estimate from ingredients','estimateMeal()','wide primary')+B('Enter nutrition','edit({n:query})','wide')+'</section>':'')+
     '<div class="more">'+B('Search packaged foods','online()','wide')+'<small>Sends your search to Open Food Facts. Check the label before logging.</small></div>'
   lookupFoods()
   if($('#order'))$('#order').setAttribute('aria-label','Sort results')
