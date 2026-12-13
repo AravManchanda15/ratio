@@ -1,4 +1,4 @@
-let foodQuery,foodSeq=0,foodDelay,foodFilter='',foodLimit=10,dbResults=[]
+let foodWorker=null,foodQuery,foodSeq=0,foodDelay,foodFilter='',foodLimit=10,dbResults=[]
 function foodAmount(){
   const m=query.match(/^(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?|cups?)?\s+(.+)$/i)
   if(!m||+m[1]<=0||+m[1]>10000)return {text:query}
@@ -45,9 +45,10 @@ function lookupFoods(relatedLimit=10){
   foodDelay=setTimeout(()=>{
     if(!foodQuery){
       try{
-        const worker=new Worker('foodindex.js')
+        foodWorker?.terminate()
+        const worker=foodWorker=new Worker('foodindex.js')
         worker.onmessage=e=>showFoods(e.data)
-        worker.onerror=()=>{worker.terminate();foodQuery=foodIndex(showFoods);lookupFoods()}
+        worker.onerror=()=>{worker.terminate();foodWorker=null;foodQuery=foodIndex(showFoods);lookupFoods()}
         foodQuery=m=>worker.postMessage(m)
       }catch{foodQuery=foodIndex(showFoods)}
     }

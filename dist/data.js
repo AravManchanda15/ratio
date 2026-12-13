@@ -347,8 +347,8 @@ function change(fn,message='Updated'){
     return false
   }
   prev=before
-  if(D.open)D.close()
   render()
+  if(D.open)D.close()
   toast(ok?message:'Session only · not saved')
   if(!hit&&day===date()&&goalMet()&&/^(Added|Entry updated)/.test(message))celebrate()
   return true

@@ -1,8 +1,11 @@
 // References identify individual entries, even identical portions of the same food.
 function transfer(){
   const origin=day,hasEntries=list(day).length>0
-  const last=S.log.map(x=>x.d).filter(d=>d<day).sort().at(-1)
-  const from=hasEntries?day:last||date(-1),to=hasEntries?(day===date()?date(-1):date()):day
+  // Default: copy from the most recent other day with food into the day on screen.
+  // If no other day has food, copy this day forward to the next day (meal prep).
+  const days=[...new Set(S.log.map(x=>x.d))].filter(d=>d!==day).sort()
+  const last=days.filter(d=>d<day).at(-1)||days.at(-1)
+  const from=last||day,to=last?day:(()=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+1);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)})()
   const dateBox=(id,title,d)=>'<div><small>'+title+'</small>'+dateControl(id,d)+'</div>'
   sheet('Copy or move meals',
     '<div id="batch"><div class="dayModes" role="group" aria-label="Action"><button id="copyMode">Copy</button><button id="moveMode">Move</button></div>'+

@@ -1,6 +1,28 @@
 // A sheet always owns its header and actions. Only the part between them scrolls.
+// Focus returns to the control that opened a sheet. Rendering may replace that
+// control, so it is found again by its label or action.
+let opener=null
+function rememberOpener(){
+  const el=document.activeElement
+  if(!(el instanceof HTMLElement)||D.contains(el)||el===document.body){opener=null;return}
+  const q=v=>v.replace(/["\\]/g,'\\$&')
+  const key=el.getAttribute('aria-label')?'[aria-label="'+q(el.getAttribute('aria-label'))+'"]':el.getAttribute('onclick')?'[onclick="'+q(el.getAttribute('onclick'))+'"]':null
+  opener={el,key}
+}
+D.addEventListener('close',()=>{
+  const o=opener;opener=null
+  if(!o)return
+  const target=o.el.isConnected?o.el:o.key&&document.querySelector('main '+o.key+',nav '+o.key+',#mast '+o.key)
+  target?.focus({preventScroll:true})
+})
+// Back closes a sheet: opening one adds a history entry. A sheet closed by its own
+// buttons leaves that entry, and the next sheet reuses it.
+window.addEventListener('popstate',()=>{if(D.open)D.close()})
 function sheet(title,content,actions='',headingTool=''){
-  if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
+  if(!D.open){
+    rememberOpener()
+    try{if(!history.state?.sheet)history.pushState({sheet:1},'')}catch{}
+  }
   D.innerHTML='<header><h2 id="sheetTitle" tabindex="-1">'+esc(title)+'</h2>'+headingTool+
     tool('close','Close','D.close()')+'</header><div class="sheetBody">'+content+'</div>'+
     (actions?'<footer>'+actions+'</footer>':'')
