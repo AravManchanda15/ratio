@@ -62,6 +62,7 @@ function save(){
   }
 }
 function change(fn,message='Updated'){
+  const hit=goalMet()
   prev=JSON.stringify(S)
   fn()
   const ok=save()
@@ -70,6 +71,8 @@ function change(fn,message='Updated'){
   clearTimeout(timer)
   $('aside').innerHTML=(ok?esc(message):'Unsaved')+' '+B('Undo','undo()')
   timer=setTimeout(()=>$('aside').innerHTML='',4200)
+  glide($('aside'),{opacity:[.4,1],transform:['translate(-50%,14px)','translate(-50%,0)']})
+  if(ok&&!hit&&day===date()&&goalMet()&&/^(Added|Entry updated)/.test(message))celebrate()
 }
 function undo(){S=JSON.parse(prev);save();render();$('aside').innerHTML=''}
 const foods=['Chicken breast cooked|165|31|0|3.6','Greek yogurt nonfat|59|10|3.6|0.4','Egg boiled|155|13|1.1|11','Salmon cooked|206|22|0|12','Rice cooked|130|2.7|28|0.3','Avocado|160|2|8.5|15','Banana|89|1.1|23|0.3','Tofu firm|144|17|3|9','Oats dry|389|17|66|7','Lentils cooked|116|9|20|0.4','Peanut butter|588|25|20|50','Broccoli|34|2.8|7|0.4'].map(t=>{let [n,c,p,h,f]=t.split('|');return {n,c:+c,p:+p,h:+h,f:+f,s:1,u:'100 g · Estimate',src:'Estimate'}});

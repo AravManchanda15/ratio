@@ -212,3 +212,30 @@ dialog textarea{width:100%;padding:12px;border:1px solid var(--line);border-radi
 #calc select{margin:5px 0 12px}
 #calc .grid{gap:0 12px}
 #calc p,#planFeedback{color:var(--a)}
+.listhead{gap:4px}.listhead .batchOpen{margin-left:auto}
+@media(max-width:365px){.listhead h2{font-size:17px}.listhead .textButton{font-size:13px}.batchOpen svg{display:none}}
+.pairDates{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:end}
+.pairDates .dateControl{background:var(--surface);margin-top:5px;color:var(--ink);font-size:15px}
+#swapDates{background:none;color:var(--a);padding:0}
+.batchQuick{display:flex;gap:6px;margin:10px 0 16px}
+.batchQuick button{flex:1;font-size:13px;padding:4px;background:#ffffff08}
+.batchQuick [aria-pressed=true]{color:var(--a);background:#95f5ca16}
+#batch select{margin:5px 0 0;width:100%;font-size:15px;padding-left:10px}
+#batch h3{margin:0;font-size:16px}
+#batch .row{margin:10px 0 2px}
+.batchGroup{border:1px solid var(--line);border-radius:17px;background:#111517;padding:0 13px;margin-bottom:10px}
+.batchGroup button{width:100%;background:none;text-align:left;justify-content:flex-start;padding:9px 0;gap:10px;border-radius:0}
+.batchTitle{color:var(--a)}
+.batchTitle small{margin-left:auto}
+.batchItem{border-top:1px solid var(--line);overflow-wrap:anywhere}
+.batchItem i{display:grid;place-items:center;flex:none;border-radius:8px;border:1px solid #728080;width:23px;height:23px;color:transparent}
+.batchItem[aria-pressed=true] i{background:var(--a);color:#10221d;border-color:transparent}
+.batchItem small{display:block;font-weight:450}
+#batchInfo{text-align:center;font-size:13px;color:var(--dim);margin-bottom:10px}
+#applyBatch:disabled{opacity:.45}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) .batchItem i{transition:background .15s}
+ body:not(.still) .bars>*{animation:rise .29s ease-out both}
+ body:not(.still) #game .yes{animation:winGlow .5s ease-out}
+}
+@keyframes winGlow{from{text-shadow:0 0 22px var(--a);transform:translateY(4px)}}

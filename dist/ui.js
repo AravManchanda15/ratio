@@ -2,10 +2,15 @@ const mark='<svg width="29" height="29" aria-hidden="true" viewBox="0 0 32 32"><
 function go(n,carry=false){
   if(!carry)targetMeal=null
   if(page===1&&n===1&&!carry){query='';category='';limit=30;sortBy=0}
+  const oldPage=page
   page=n
   if(D.open)D.close()
   render()
   scrollTo(0,0)
+  if(oldPage!==page){
+    glide(page===4?$('#game'):$('main'),{opacity:[.6,1],transform:['translateY(8px)','translateY(0)']},.21)
+    pulse($('nav .active svg'))
+  }
 }
 function render(){
   pool=[]
@@ -31,6 +36,7 @@ function shiftDay(delta){
   d.setDate(d.getDate()+delta)
   day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
   render()
+  glide($('.dashboard'),{transform:['translateX('+(delta>0?14:-14)+'px)','translateX(0)'],opacity:[.65,1]})
 }
 function dateStrip(){
   const d=new Date(day+'T12:00:00'),offset=(d.getDay()+6)%7
@@ -69,7 +75,7 @@ function home(){
   return dateStrip()+modeSwitch(plan.type)+'<section class="dashboard">'+summaryFor(plan,a,protein,ratio,calories)+
     (S.extra?'<div class="minor"><span>Carbs &nbsp; '+(h==null?'':fmt(h)+'g')+'</span><span>Fat &nbsp; '+(f==null?'':fmt(f)+'g')+'</span></div>':'')+
     '</section><div class="grid shortcuts">'+B(icon('bolt',18)+'Quick calories','targetMeal=null;quick()')+B(icon('save',18)+'Saved foods','targetMeal=null;library()')+
-    '</div><header class="listhead"><h2>Meal log</h2>'+B(icon('search',18)+'Find food','targetMeal=null;startSearch()','textButton')+'</header><section class="groups">'+mealsHTML+'</section>'
+    '</div><header class="listhead"><h2>Meal log</h2>'+B(icon('copy',17)+'Copy / Move','transfer()','textButton batchOpen')+B(icon('search',18)+'Find food','targetMeal=null;startSearch()','textButton')+'</header><section class="groups">'+mealsHTML+'</section>'
 }
 function trends(){
   const days=Array.from({length:span},(_,i)=>date(-i)),opts=[...labels,'CTP']
@@ -114,7 +120,7 @@ function settings(){
     section('search','Food search',toggle('directOnly','Hide related foods')+'<p>By default, see similar dishes from other restaurants and USDA foods alongside direct matches.</p><label>Restaurant sort order<select id="menuOrder" onchange="S.menuOrder=this.selectedIndex;sortBy=S.menuOrder;save()">'+sorts.map((name,i)=>'<option '+(i===(S.menuOrder||0)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>')+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+
       B('Manage saved foods','targetMeal=null;library()','wide')+B('Edit past days','go(2)','wide'))+
-    section('color','Appearance',toggle('motion','Motion')+toggle('bars','Progress dials')+
+    section('color','Appearance',toggle('motion','Motion')+toggle('quietWins','Skip celebrations')+toggle('bars','Progress dials')+
       '<p>Accent</p><div class="swatches">'+['#95f5ca','#c4fa65','#94cfff','#b6a5ff','#eeeeee'].map((c,i)=>'<button aria-label="'+['Mint','Lime','Sky','Iris','Pearl'][i]+'" style="--swatch:'+c+'" onclick="clearTimeout(timer);document.querySelector(&quot;aside&quot;).textContent=&quot;&quot;;S.accent=&quot;'+c+'&quot;;document.body.style.setProperty(&quot;--a&quot;,S.accent);save()"></button>').join('')+'</div>')+
     section('data','Data & export','<p>Your diary stays in this browser. Clearing site data removes it. CSV includes your logged entries.</p>'+B(icon('data')+'Export CSV','csv()','wide'))+
     section('target','The Drive','<button onclick="go(4)">Play NFL trivia</button><p>Practice, play a Regular drive or start a Franchise season.</p>')+

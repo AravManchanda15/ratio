@@ -160,6 +160,7 @@ const Franchise=(()=>{
    if(g){
      const r=g.final,champ=stage(s)===21
      show('<section class="seasonCard"><span class="tag">'+title(r.i)+' · FINAL</span><h1>'+(champ?'Super Bowl champions':({W:'Win',T:'Tie',L:'Loss'})[r.outcome])+'</h1>'+card(names[s.team]+' '+opponent(s.schedule[r.i]),r.us+'–'+r.them)+'<p>Regular season · '+record(s).label+'</p>'+act('Season overview','back','primary')+'</section>')
+   if(champ)celebrate()
    }else hub()
  }
  function play(s,g){
@@ -187,6 +188,7 @@ const Franchise=(()=>{
      html+='<h2>One more possession?</h2><p>Restart this drive with new questions. Used perks stay spent. You can use this once today.</p>'+act('Use second possession','redo','primary')+act('Accept loss','accept')
    }
    show(html)
+   if(g.phase==='routes')glide($('#field b'),{left:[Math.max(0,g.x-(g.hit?[10,20,35][g.lane]:0))+'%',g.x+'%']},.42)
  }
  return {open}
 })()
