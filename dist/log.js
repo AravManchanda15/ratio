@@ -58,9 +58,13 @@ function choose(i){
 }
 function row(x){
   let i=pool.push(x)-1
-  const small=fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+x.s+' × '+esc(x.u||'serving')+(x.extra||x.archive||x.estimated?' · Estimate':'')
+  const small=fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+esc(amountText(x))+(x.extra||x.archive||x.estimated?' · Estimate':'')
   return '<div class=row>'+B('<strong>'+esc(x.n)+'</strong><small>'+small+'</small>','choose('+i+')','name')+
     '<span class="rowRatio">'+ctp(x.c,x.p)+'</span>'+(S.saved.includes(x)?tool('add','Log '+x.n,'instant('+i+')','circle'):'')+'</div>'
+}
+function amountText(x){
+  const s=+(+x.s).toFixed(3)
+  return x.u==='Grams'?s+' g':x.u==='Ounces'?s+' oz':s+' × '+(x.u||'serving')
 }
 function bundle(i){
   const [c,p,h,f]=total(list(day).filter(x=>!S.groups||x.m===meals[i]))
@@ -73,9 +77,11 @@ function dateControl(id,value,action=''){
 function friendly(value){
   return value===date()?'Today':value===date(-1)?'Yesterday':new Date(value+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',...(value.slice(0,4)===date().slice(0,4)?{}:{year:'2-digit'})})
 }
-function destination(x){
-  return '<div class="place"><label class="mealControl">'+icon('meal',19)+pick('m',meals,x.m||mealTarget())+
-    '</label>'+dateControl('d',x.d||day)+'</div>'
+// auto: a new entry whose date and meal are defaults, so they may follow the clock.
+function destination(x,auto=false){
+  const m=x.m||mealTarget(),d=x.d||logDay()
+  return '<div class="place"><label class="mealControl">'+icon('meal',19)+pick('m',meals,m).replace('<select ','<select '+(auto?'data-auto="'+esc(m)+'" ':''))+
+    '</label>'+dateControl('d',d).replace('<input ','<input '+(auto?'data-auto="'+esc(d)+'" ':''))+'</div>'
 }
 function stepper(x){
   const unit=x.measures?'<label class="measureBox"><span id="measureLabel">'+esc(x.u)+'</span><select id="measure" aria-label="Portion size">'+x.measures.map((m,i)=>'<option value="'+i+'" '+(i===x.measure?'selected':'')+'>'+esc(measureText(m))+'</option>').join('')+'</select></label>':
@@ -123,15 +129,15 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   }else if(q){
     body=F('c','Calories','','number','required max="100000" placeholder="0" class="bigField"')+
       '<div class="choices">'+[100,200,300,500].map(n=>B('+'+n,'quickPlus('+n+')')).join('')+'</div>'+
-      destination(x)+'<div id="preview" aria-live="polite"></div>'
+      destination(x,i<0)+'<div id="preview" aria-live="polite"></div>'
   }else if(review){
     const heading=x.brand&&x.title&&base.n===x.brand+' · '+x.title?x.title:base.n
     body='<div class="foodTitle"><div><h1>'+esc(heading)+'</h1><div id="foodSource">'+sourceLine(x)+'</div>'+'</div><div id="foodScore"></div></div>'+
-      '<div id="nutrients" class="nutrients"></div>'+(customize?extraControls(x,x.extra?.id||requestedProtein(x,x.request)):'')+amount+destination(x)+
+      '<div id="nutrients" class="nutrients"></div>'+(customize?extraControls(x,x.extra?.id||requestedProtein(x,x.request)):'')+amount+destination(x,i<0)+
       '<div id="preview" class="dayPreview" aria-live="polite"></div>'+
       '<div class="moreFields">'+details+remove+'</div>'
   }else{
-    body=sourceLine(x)+details+(customize?extraControls(x,x.extra?.id||''):'')+amount+(lib?'':destination(x))+'<div id="preview" aria-live="polite"></div>'+remove
+    body=sourceLine(x)+details+(customize?extraControls(x,x.extra?.id||''):'')+amount+(lib?'':destination(x,i<0))+'<div id="preview" aria-live="polite"></div>'+remove
   }
   const existing=S.saved.findIndex(y=>y.n===x.n&&keys.every(k=>y[k]===x[k])&&y.s===x.s)
   if(!lib&&!q&&!check){
@@ -156,8 +162,9 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   let measure=x.measure,ref=base
   if($('#measure'))$('#measure').onchange=()=>{
     const next=+V('measure'),factor=x.measures[next][1]/x.measures[measure][1]
-    const grams=x.measures[next][0]==='Grams'
-    const quantity=grams?100:1
+    // Keep the same physical amount: 200 g becomes 7.05 oz, not 1 oz.
+    const amount=(+V('s')||0)*x.measures[measure][1]/x.measures[next][1]
+    const quantity=amount>0?+amount.toFixed(x.measures[next][0]==='Grams'?1:2)||0.01:x.measures[next][0]==='Grams'?100:1
     const origin={...ref}
     for(const k of keys){
       const field=$('#'+k)
@@ -195,7 +202,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
       $('.foodTitle h1').textContent=(x.brand&&x.title&&name===x.brand+' · '+x.title)?x.title:name
       $('#foodSource').innerHTML=(y.edited?'<small>Edited · original source</small>':'')+sourceLine(y)
       $('#foodScore').innerHTML=(known?ctp(y.c,y.p):'—')+'<small>CTP</small>'
-      $('#nutrients').innerHTML=keys.map((k,j)=>'<div><strong>'+(y[k]==null?'':fmt(y[k]*y.s)+(j?'<em>g</em>':''))+'</strong><small>'+labels[j]+'</small></div>').join('')
+      $('#nutrients').innerHTML=keys.map((k,j)=>'<div><strong data-v="'+(y[k]==null?'':exact(y[k]*y.s))+'">'+(y[k]==null?'':fmt(y[k]*y.s)+(j?'<em>g</em>':''))+'</strong><small>'+labels[j]+'</small></div>').join('')
     }
     if(!known||!y.s){
       panel.innerHTML=y.s?'': '<small>Enter a serving greater than zero.</small>'

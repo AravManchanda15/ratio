@@ -22,7 +22,7 @@ function usdaFood(r){
   return x
 }
 function measureText([label,grams]){
-  return ['Grams','Ounces','100 g'].includes(label)?label:label+' ('+fmt(grams)+' g)'
+  return ['Grams','Ounces','100 g'].includes(label)?label:label+' ('+exact(grams)+' g)'
 }
 function scaleValue(v,k){return v==null?null:+(v*k).toFixed(5)}
 function chooseDatabase(i){edit(dbResults[i])}

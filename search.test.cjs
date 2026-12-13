@@ -14,7 +14,7 @@ const match=(q,n)=>{query(q);assert.equal(+$('.heading small').textContent,n,q)}
 $('nav button:nth-child(2)').click()
 assert.equal(all('.brand').length,10)
 match('Sweetgreen',48)
-assert.match($('.menuRow').textContent,/Harvest Bowl.*740 kcal.*32g protein.*23.13/)
+assert.match($('.menuRow').textContent,/Harvest Bowl.*740 kcal.*32g protein.*23\.1/)
 assert.equal($('.note a').href,'https://www.sweetgreen.com/menu')
 all('.filters button').find(x=>x.textContent==='Salads').click()
 assert.equal(all('.menuRow').length,6)

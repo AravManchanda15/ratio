@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s),D=$('dialog'),V=k=>$('#'+k).value.trim(),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),B=(t,f,c='')=>'<button type=button class="'+c+'" onclick="'+f+'">'+t+'</button>',F=(k,l,v='',t='number',a='')=>'<label>'+l+'<input id="'+k+'" type="'+t+'" value="'+esc(v)+'" '+(t==='number'?'step=any min=0 inputmode=decimal ':'')+a+'></label>',date=(i=0)=>{let d=new Date;d.setDate(d.getDate()+i);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},fmt=n=>n==null?'':String(+n.toFixed(2)),exact=n=>n==null?'':String(+(+n).toFixed(2)),meals=['Breakfast','Lunch','Dinner','Snacks'],meal=()=>meals[[11,15,21,24].findIndex(h=>new Date().getHours()<h)],keys=['c','p','h','f'],labels=['Calories','Protein','Carbs','Fat'],total=a=>keys.map(k=>a.some(x=>x[k]==null)?null:a.reduce((n,x)=>n+x[k]*x.s,0)),list=d=>S.log.filter(x=>x.d===d),ctp=(c,p)=>!p?'no protein':'<span style="color:'+(c/p<=S.low?'#92efb9':c/p<=S.high?'#ffd275':'#ff8888')+'">'+ctpText(c/p)+'</span>',pick=(k,a,v,f='')=>'<select id='+k+' onchange="'+f+'">'+a.map(t=>'<option '+(t===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'
+const $=s=>document.querySelector(s),D=$('dialog'),V=k=>$('#'+k).value.trim(),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),B=(t,f,c='')=>'<button type=button class="'+c+'" onclick="'+f+'">'+t+'</button>',F=(k,l,v='',t='number',a='')=>'<label>'+l+'<input id="'+k+'" type="'+t+'" value="'+esc(v)+'" '+(t==='number'?'step=any min=0 inputmode=decimal ':'')+a+'></label>',date=(i=0)=>{let d=new Date;d.setDate(d.getDate()+i);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},fmt=n=>n==null||!Number.isFinite(+n)?'':String(Math.round(n)+0),exact=n=>n==null?'':String(+(+n).toFixed(2)),meals=['Breakfast','Lunch','Dinner','Snacks'],meal=()=>meals[[11,15,21,24].findIndex(h=>new Date().getHours()<h)],keys=['c','p','h','f'],labels=['Calories','Protein','Carbs','Fat'],total=a=>keys.map(k=>a.some(x=>x[k]==null)?null:a.reduce((n,x)=>n+x[k]*x.s,0)),list=d=>S.log.filter(x=>x.d===d),ctp=(c,p)=>!p?'no protein':'<span style="color:'+(c/p<=S.low?'#92efb9':c/p<=S.high?'#ffd275':'#ff8888')+'">'+ctpText(c/p)+'</span>',pick=(k,a,v,f='')=>'<select id='+k+' onchange="'+f+'">'+a.map(t=>'<option '+(t===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'
 let targetMeal=null
 let S={log:[],saved:[],goal:130,cal:null,low:10,high:15,groups:true,bars:true,motion:true,extra:false,review:false,accent:'#95f5ca'},day=date(),page=0,pool=[],prev,timer,span=7,metric=1
 let lastRead=null, blocked=false, dirty=false, lastDay=date()
@@ -126,15 +126,29 @@ function merge(base,mine,theirs){
   }
   return {data:out,conflicts}
 }
+// The day can change while the app sits in the background. A diary showing the old
+// today follows to the new today. An open sheet keeps the user's input, but a date or
+// meal it filled in by default moves along, and every date label is recomputed.
 function dateCheck(){
   const today=date()
-  if(today!==lastDay && !D.open){
-    if(day===lastDay)day=today
-    targetMeal=null
-    lastDay=today
-    render()
+  if(today===lastDay)return
+  const old=lastDay
+  lastDay=today
+  if(day===old)day=today
+  if(D.open){
+    for(const [id,value] of [['d',()=>logDay()],['m',()=>mealTarget()]]){
+      const el=D.querySelector('#'+id)
+      if(el&&el.dataset.auto&&el.dataset.auto===el.value)el.value=el.dataset.auto=value()
+    }
+    for(const el of D.querySelectorAll('.dateControl input'))if(el.value)el.previousElementSibling.textContent=friendly(el.value)
+    D.querySelector('#entry')?.dispatchEvent(new Event('input'))
+    staleView=true
+    return
   }
+  targetMeal=null
+  render()
 }
+function logDay(){return day}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)dateCheck()})
 window.addEventListener('focus',dateCheck)
 D.addEventListener('close',dateCheck)
@@ -143,7 +157,7 @@ function targetDate(){
   return day===date()?'':'<div class="row"><small>Logging to '+day+'</small>'+B('Use today','day=date();D.close();render()')+'</div>'
 }
 function ctpText(value){
-  const label=fmt(value)
+  const label=String(+value.toFixed(1))
   for(const cutoff of [S.low,S.high]){
     if(value>cutoff && +label<=cutoff)return '&gt;'+cutoff
     if(value<=cutoff && +label>cutoff)return '≤'+cutoff

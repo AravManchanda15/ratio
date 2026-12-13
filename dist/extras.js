@@ -69,7 +69,9 @@ function clearExtra(){
   $('#extra').value=''
   $('#extra').dispatchEvent(new Event('input',{bubbles:true}))
 }
-function byWeight(y){return ['Grams','Ounces'].includes(y.u)}
+// An add-on is one portion for the whole entry, except discrete restaurant items
+// (2 bowls with double chicken = 2 portions). USDA foods and any weight unit count it once.
+function byWeight(y){return !!y.fdc||/^(Grams|Ounces|100 g\b)|^\d+(\.\d+)? ?(g|oz)\b/.test(y.u||'')}
 function withExtra(y,x){
   const id=V('extra'),input=$('#extraGrams')
   const ref=id&&id===x.extra?.id?x.extra:portion(id)

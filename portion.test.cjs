@@ -27,7 +27,7 @@ function app(t,initial){
   }
   const state=()=>JSON.parse(w.localStorage.ratio)
   const query=q=>{if(!$('#query'))click('nav button:nth-child(2)');input('#query',q)}
-  const shown=()=>all('#nutrients strong').map(el=>parseFloat(el.textContent))
+  const shown=()=>all('#nutrients strong').map(el=>parseFloat(el.dataset.v))
   const diary=()=>click('nav button:first-child')
   const log=()=>click('dialog footer .primary')
   return {w,$,all,click,input,state,query,shown,diary,log}
@@ -48,7 +48,7 @@ test('Crispy Rice Bowl can add and remove only the chicken before logging',t=>{
   assert.equal($('#extra').value,'blackened')
   assert.match($('#extraInfo').textContent,/Blackened chicken.*105 g.*150 kcal.*20g protein.*Estimate/i)
   assert.match($('#extraInfo a').href,/fatsecret.*blackened-chicken/)
-  assert.match($('#foodScore').textContent,/16\.46/)
+  assert.match($('#foodScore').textContent,/16\.5/)
   click('.double')
   assert.deepEqual(shown(),base)
   input('#extra','steak')
@@ -61,7 +61,7 @@ test('Typing double chicken adds once, scales with servings, and survives reload
   const a=app(t)
   a.query(crispy+' double chicken')
   assert.equal(a.all('.menuRow').length,1)
-  assert.match(a.$('.menuRow').textContent,/Blackened chicken.*Estimate.*790 kcal.*48g protein.*16\.46/i)
+  assert.match(a.$('.menuRow').textContent,/Blackened chicken.*Estimate.*790 kcal.*48g protein.*16\.5/i)
   a.click('.menuRow')
   assert.equal(a.$('.double').getAttribute('aria-pressed'),'true')
   assert.deepEqual(a.shown(),doubled)
@@ -91,7 +91,7 @@ test('Harvest Bowl uses roasted chicken and adjusted macros determine sort order
   const {$,all,query,input,click,shown}=app(t)
   query('sweetgreen harvest bowl double chicken')
   assert.equal(all('.menuRow').length,1)
-  assert.match($('.menuRow').textContent,/Roasted chicken.*850 kcal.*55g protein.*15\.45/i)
+  assert.match($('.menuRow').textContent,/Roasted chicken.*850 kcal.*55g protein.*15\.5/i)
   click('.menuRow')
   assert.deepEqual(shown(),[850,55,60,44])
   $('dialog').close()
