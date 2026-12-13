@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s),D=$('dialog'),V=k=>{const el=$('#'+k),v=el.value.trim();return el.hasAttribute('data-num')?decimal(v):v},esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),B=(t,f,c='')=>'<button type=button class="'+c+'" onclick="'+f+'">'+t+'</button>',F=(k,l,v='',t='number',a='')=>'<label>'+l+'<input id="'+k+'" type="'+(t==='number'?'text':t)+'" value="'+esc(v)+'" '+(t==='number'?'data-num min=0 inputmode=decimal autocomplete=off ':'')+a+'></label>',date=(i=0)=>{let d=new Date;d.setDate(d.getDate()+i);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},fmt=n=>n==null||!Number.isFinite(+n)?'':String(Math.round(n)+0),exact=n=>n==null?'':String(+(+n).toFixed(2)),meals=['Breakfast','Lunch','Dinner','Snacks'],meal=()=>meals[[11,15,21,24].findIndex(h=>new Date().getHours()<h)],keys=['c','p','h','f'],labels=['Calories','Protein','Carbs','Fat'],total=a=>keys.map(k=>a.some(x=>x[k]==null)?null:a.reduce((n,x)=>n+x[k]*x.s,0)),list=d=>S.log.filter(x=>x.d===d),ctp=(c,p,g=goalsFor(day))=>!p?'no protein':'<span style="color:'+(c/p<=g.low?'#92efb9':c/p<=g.high?'#ffd275':'#ff8888')+'">'+ctpText(c/p,g)+'</span>',pick=(k,a,v,f='')=>'<select id='+k+' onchange="'+f+'">'+a.map(t=>'<option '+(t===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'
+const $=s=>document.querySelector(s),D=$('dialog'),V=k=>{const el=$('#'+k),v=el.value.trim();return el.hasAttribute('data-num')?decimal(v):v},esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),B=(t,f,c='')=>'<button type=button class="'+c+'" onclick="'+f+'">'+t+'</button>',F=(k,l,v='',t='number',a='')=>'<label>'+l+'<input id="'+k+'" type="'+(t==='number'?'text':t)+'" value="'+esc(v)+'" '+(t==='number'?'data-num min=0 inputmode=decimal autocomplete=off ':'')+a+'></label>',date=(i=0)=>{let d=new Date;d.setDate(d.getDate()+i);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},fmt=n=>n==null||!Number.isFinite(+n)?'':String(Math.round(n)+0),exact=n=>n==null?'':String(+(+n).toFixed(2)),meals=['Breakfast','Lunch','Dinner','Snacks'],meal=()=>{const h=new Date().getHours();return h<3?'Snacks':h<11?'Breakfast':h<16?'Lunch':h<23?'Dinner':'Snacks'},keys=['c','p','h','f'],labels=['Calories','Protein','Carbs','Fat'],total=a=>keys.map(k=>a.some(x=>x[k]==null)?null:a.reduce((n,x)=>n+x[k]*x.s,0)),list=d=>S.log.filter(x=>x.d===d),ctp=(c,p,g=goalsFor(day))=>!p?'no protein':'<span style="color:'+(c/p<=g.low?'#92efb9':c/p<=g.high?'#ffd275':'#ff8888')+'">'+ctpText(c/p,g)+'</span>',pick=(k,a,v,f='')=>'<select id='+k+' onchange="'+f+'">'+a.map(t=>'<option '+(t===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'
 let targetMeal=null
 // Number fields are text inputs with a decimal keypad, so "1,5" and "1 200" work and
 // no browser-specific number parsing applies. "1,200" (thousands) reads as 1200.
@@ -211,13 +211,21 @@ function dateCheck(){
   targetMeal=null
   render()
 }
-function logDay(){return day}
+// Default meal by time of day: 3-11 Breakfast, 11-16 Lunch, 16-23 Dinner, otherwise
+// Snacks. Late-night food (before 3 am) is logged to the previous day by default, since
+// most people count a 1 am snack as part of the evening. The date chip shows it and
+// Settings can turn it off (S.lateNight=false).
+let lateSkip=null
+function lateNight(){return S.lateNight!==false&&lateSkip!==date()&&new Date().getHours()<3}
+function logDay(){return day===date()&&lateNight()?date(-1):day}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)dateCheck()})
 window.addEventListener('focus',dateCheck)
 D.addEventListener('close',dateCheck)
 setInterval(dateCheck,30000)
 function targetDate(){
-  return day===date()?'':'<div class="row"><small>Logging to '+day+'</small>'+B('Use today','day=date();D.close();render()')+'</div>'
+  const d=logDay()
+  if(d===date())return ''
+  return '<div class="row"><small>Logging to '+friendly(d)+(d!==day?' · late night':'')+'</small>'+B('Use today',d!==day?'lateSkip=date();D.close();render()':'day=date();D.close();render()')+'</div>'
 }
 function ctpText(value,g=goalsFor(day)){
   const label=String(+value.toFixed(1))

@@ -31,7 +31,7 @@ function add(i){
   sheet(targetMeal?'Add to '+targetMeal.toLowerCase():'Log food',
     targetDate()+B(icon('search')+'Find a food or restaurant','startSearch()','lookupStart')+
     '<div class="trio">'+action('manual','Manual','edit()')+action('bolt','Calories','quick()')+action('save','Saved','library()')+'</div>'+
-    (recent.length?'<h3>Recent</h3>'+recent.map(x=>row({...x,d:day,m:mealTarget()})).join(''):''))
+    (recent.length?'<h3>Recent</h3>'+recent.map(x=>row({...x,d:logDay(),m:mealTarget()})).join(''):''))
 }
 function startSearch(){
   query='';category='';sortBy=0;limit=30
@@ -39,7 +39,7 @@ function startSearch(){
   $('#query').focus()
 }
 function instant(i){
-  let x={...pool[i],d:day,m:$('#libMeal')?.value||mealTarget()}
+  let x={...pool[i],d:logDay(),m:$('#libMeal')?.value||mealTarget()}
   if(S.review)return edit(x)
   change(()=>S.log.push(x),'Added to '+x.m.toLowerCase())
 }
