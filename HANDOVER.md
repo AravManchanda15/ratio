@@ -66,7 +66,7 @@ New mandate from the user: the tracker comes first. Nothing is sacred. Design fo
 - The Drive round 1: play-calling, ten question formats, defense, clock, 4th-down decisions, Daily drive, Locker room, and Franchise as full fourth quarters (`dist/game/*`, `tools/drive_data.py`, new key `ratio.drive.v1`).
 
 **Unmerged / interrupted (the usage limit hit at about 12:20 UTC):**
-- Branch `worktree-agent-a30a9a7d5ddc04edd`, search and data. Its 3 commits cover whole-word ranking, quantity parsing ("rice 1 cup", "half cup oats", lb/tbsp/scoop), typo fallback, realistic default portions (`tools/foods_postprocess.py`), ml-serving branded products, and cleaned names. Merging it conflicts with this branch in `dist/database.js` (`foodAmount`) and `database.test.cjs`: keep the branch's parser together with this branch's unit-keeps-amount tests. Its unfinished work was prefetching on sheet open and sharing `foods.json` with `estimate.js`. The harness reports P@1 rising from 66.7% to about 80%.
+- Branch `claude/search-data-wip` (on GitHub), search and data. Its 3 commits cover whole-word ranking, quantity parsing ("rice 1 cup", "half cup oats", lb/tbsp/scoop), typo fallback, realistic default portions (`tools/foods_postprocess.py`), ml-serving branded products, and cleaned names. Merging it conflicts with this branch in `dist/database.js` (`foodAmount`) and `database.test.cjs`: keep the branch's parser together with this branch's unit-keeps-amount tests. Its unfinished work was prefetching on sheet open and sharing `foods.json` with `estimate.js`. The harness reports P@1 rising from 66.7% to about 80%.
 - The game round 2 (playtest and depth) only got started. It produced no commits.
 
 **Next, in priority order (from the reviews):**
