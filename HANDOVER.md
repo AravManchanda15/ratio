@@ -53,3 +53,27 @@ Franchise is a third Drive mode alongside Practice and Regular (formerly Diary d
 The user prioritizes customization, quick day corrections, meal prep, playful animations, and a current handover in GitHub. Diary → Meal log → Copy / Move opens dist/transfer.js. All source entries start selected. Select a meal or individual foods even with grouped display off. Change From or To, swap dates, choose Yesterday/Today/Tomorrow, keep meal categories or reassign. Empty days offer import from the most recent earlier day. Copy offers 1, 2, 3, 5, 7 or 14 consecutive dates. Move targets one date. Preserve the original nutrition snapshot including servings, source, unknowns and extras. Never transfer date goals, settings, saved foods or Franchise progress. Warn on probable duplicates and require confirmation. Save once, roll back on failure, and offer one Undo for the whole batch for 8.5 seconds. The diary opens the first target date.
 
 Settings → Appearance controls Motion and Skip celebrations. Respect system reduced motion. The small locally hosted dist/effects.js bundle uses Motion Mini (motiondivision/motion) for tab, day, selection, field and transfer feedback and canvas-confetti (catdad/canvas-confetti) for crossing today's protein goal and winning a Franchise championship. Rebuild from repository root with sh tools/build-effects.sh. Retain dist/effects-licenses.txt. No runtime CDN needed. Verify animation timing on physical iPhone, as jsdom does not render animations.
+
+## Overnight run, December 13 2026 (branch claude/overnight-improvements)
+New mandate from the user: the tracker comes first. Nothing is sacred. Design for hundreds of thousands of users at SVP-of-product level. The game should feel "5-dimensional". Four reviews (UX, product, QA, data/search) plus game design and handover notes are in `docs/reviews/`. They are the backlog. Read them first.
+
+**Landed on this branch (tests 80/80):**
+- Storage v2 (`S.v=2`): tolerant `migrate()`, entry ids `e…` and timestamps `t`, slim snapshots rebuilt by `hydrate()`, safe saves that roll back, multi-tab merge by id, raw backup on parse failure, and a storage-near-full warning.
+- Math fixes: add-ons count once for every unit, changing the unit keeps the amount, midnight sheets log to the right day, and displays round to whole numbers (CTP 1 decimal) while stored values stay exact.
+- Per-date goal history (`S.goalLog`, `goalsFor(date)`), an honest Cut display with protein progress, the default meal by time of day, and a late-night (before 3 am) rule that logs to yesterday.
+- Full JSON backup and restore (`dist/backup.js`), CSV with a BOM and a copyable fallback, and sandbox-safe forms (no native submit, no alert/confirm/prompt).
+- Smaller fixes: focus returns when a sheet closes, Back closes sheets, the worker Retry leak, and a sensible Copy/Move default.
+- The Drive round 1: play-calling, ten question formats, defense, clock, 4th-down decisions, Daily drive, Locker room, and Franchise as full fourth quarters (`dist/game/*`, `tools/drive_data.py`, new key `ratio.drive.v1`).
+
+**Unmerged / interrupted (the usage limit hit at about 12:20 UTC):**
+- Branch `worktree-agent-a30a9a7d5ddc04edd`, search and data. Its 3 commits cover whole-word ranking, quantity parsing ("rice 1 cup", "half cup oats", lb/tbsp/scoop), typo fallback, realistic default portions (`tools/foods_postprocess.py`), ml-serving branded products, and cleaned names. Merging it conflicts with this branch in `dist/database.js` (`foodAmount`) and `database.test.cjs`: keep the branch's parser together with this branch's unit-keeps-amount tests. Its unfinished work was prefetching on sheet open and sharing `foods.json` with `estimate.js`. The harness reports P@1 rising from 66.7% to about 80%.
+- The game round 2 (playtest and depth) only got started. It produced no commits.
+
+**Next, in priority order (from the reviews):**
+1. Merge the search branch, then add a known-chain table ("not in Ratio yet", never substitute) and real menus for the top chains from cited sources.
+2. UX redesign (`docs/reviews/ux.md` #1–5): show the meal log on the first screen with a compact summary, one full-height Log sheet with Recent/Saved/Meals/Quick and a one-tap "+", Copy yesterday, a food sheet with the amount first and the day impact in the footer, and first-run onboarding.
+3. Product (`docs/reviews/product.md`): Recents/Frequents/Favourites, a "Hit my protein" helper, a weight log for Cut, trends that exclude incomplete days with goal lines, streaks and a weekly summary, and folding Protein Pack into a per-day protein override.
+4. IndexedDB for the log, with localStorage as a mirror. Load performance: lazy shards and starting the load on sheet open.
+5. Game round 2: a harsh playtest, play-by-play situational questions, commentary, momentum, overtime and two-point logic, and the Daily grid on the final screen.
+
+Also hosted as a private claude.ai artifact. There, downloads and Open Food Facts are blocked, so use backup and CSV through Copy. The Sites deployment was not updated from this session.
