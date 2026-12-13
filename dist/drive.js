@@ -177,8 +177,9 @@ const Drive=(()=>{
   if(a.includes('spike'))tools.push(btn('Spike · costs a down','spike'))
   if(a.includes('fg'))tools.push(btn('Field goal · '+Math.round(E().fourth(s).make*100)+'%','fg','primary'))
   if(a.includes('punt'))tools.push(btn('Punt','punt'))
-  if(tools.length)html+='<div class="tools">'+tools.join('')+'</div>'
-  if(s.down===4||a.includes('fg'))html+=fourthPanel(s)
+  const toolHtml=tools.length?'<div class="tools">'+tools.join('')+'</div>':''
+  if(s.down===4||a.includes('fg'))html=html.replace('<div class="plays">',fourthPanel(s)+toolHtml+'<div class="plays">')
+  else html+=toolHtml
   html+=perkLine(s)
   if(need<0&&s.single)html+='<small class="need">'+(-need<=3?'A field goal ties or wins it.':-need<=6?'You need a touchdown.':-need<=8?'Touchdown plus two.':'')+'</small>'
   return html
@@ -267,7 +268,7 @@ const Drive=(()=>{
  }
  function finalView(s){
   const r=s.result,word={W:'Win',L:'Loss',T:'Tie'}[r.outcome]
-  let html='<div class="verdict final '+({W:'yes',L:'no',T:'mid'})[r.outcome]+'"><span class="tag">FINAL</span><h1>'+word+'</h1><b class="big">'+h(scoreLine(s))+'</b><p>'+r.correct+' of '+r.answered+' right · '+s.drives.filter(d=>d.poss==='us').map(d=>({score:'Score',turnover:'Turnover',punt:'Punt',downs:'Downs',missfg:'Missed FG',clock:'Clock',safety:'Safety'})[d.why]).join(', ')+'</p></div>'
+  let html='<div class="verdict final '+({W:'yes',L:'no',T:'mid'})[r.outcome]+'"><span class="tag">FINAL</span><h1>'+word+'</h1><b class="big">'+h(scoreLine(s))+'</b><p>'+[r.correct+' of '+r.answered+' right',s.drives.map(d=>(d.poss==='us'?'Offense ':'Defense ')+({score:d.poss==='us'?'scored':'gave up a score',turnover:d.poss==='us'?'turned it over':'forced a takeaway',punt:'punt',downs:d.poss==='us'?'turned it over on downs':'stopped them on downs',missfg:'missed FG',clock:'ran out of clock',safety:'safety'})[d.why]).join(', ')].filter(Boolean).join(' · ')+'</p></div>'
   html+='<p class="gridline">'+h(grid(s))+'</p>'
   if(host.kind==='daily')html+=btn('Copy result','share','primary wide')
   if(host.extra)html+=host.extra
