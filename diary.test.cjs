@@ -180,6 +180,7 @@ test('one-time local profile estimates full-day burn and accepts overrides',t=>{
   assert.match(el('.balance').textContent,/1850 kcal/)
 })
 
+const bare=a=>a.map(({id,t,...x})=>x)
 test('move whole day to yesterday, preserve goals, servings and unknowns, undo',t=>{
  const today=diary(t).w.eval("date")(), yesterday=diary(t).w.eval("date")(-1)
  const initial={saved:[],log:[{n:'A',c:250,p:18,h:null,f:null,s:2,d:today,m:'Lunch',extra:{id:'chicken'}},{n:'B',c:100,p:0,s:1,d:today,m:'Dinner'},{n:'C',c:40,p:2,s:1,d:yesterday,m:'Breakfast'}],plans:{[today]:{type:2,pack:170}}}
@@ -189,10 +190,10 @@ test('move whole day to yesterday, preserve goals, servings and unknowns, undo',
  click('#applyBatch')
  assert.equal(data().log.length,3)
  assert.ok(data().log.every(x=>x.d===yesterday))
- assert.deepEqual(data().log[1],{...initial.log[0],d:yesterday})
+ assert.deepEqual(bare(data().log)[1],{...initial.log[0],d:yesterday})
  assert.deepEqual(data().plans,initial.plans)
  click('aside button')
- assert.deepEqual(data().log,initial.log)
+ assert.deepEqual(bare(data().log),initial.log)
  assert.equal(el('.jump input').value,today)
 })
 test('select a meal, exclude one entry and copy across three dates, protect duplicates',t=>{
@@ -212,7 +213,7 @@ test('select a meal, exclude one entry and copy across three dates, protect dupl
  click('#applyBatch')
  assert.equal(data().log.length,7)
 })
-test('empty day imports from a chosen source and stale tabs cannot move entries',t=>{
+test('empty day imports from a chosen source and a stale tab merges instead of overwriting',t=>{
  const {w,click,set,el,data}=diary(t)
  click('.shortcuts button');set('#c',450);click('dialog footer .primary')
  set('.jump input',w.eval("date")(3));click('.batchOpen')
@@ -223,7 +224,7 @@ test('empty day imports from a chosen source and stale tabs cannot move entries'
  click('[data-offset="-1"]')
  w.localStorage.ratio=JSON.stringify({...data(),goal:180})
  click('#applyBatch')
- assert.match(el('#batchInfo').textContent,/unchanged/)
  assert.equal(data().goal,180)
  assert.equal(data().log.length,2)
+ assert.equal(data().log.filter(x=>x.d===w.eval("date")(-1)).length,1)
 })

@@ -99,8 +99,13 @@ function nutritionFields(x){
     (j<2?'required ':'')+'placeholder="'+(j<2?'Required':'Optional')+'" max="100000"')).join('')+'</div>'
 }
 function edit(x={},mode='log',original=x){ if(!original)original=x;
+  x=hydrate(x)
   const base=x.base||x
-  const check=mode==='check',lib=mode==='saved',q=mode==='quick',a=lib?S.saved:S.log,i=a.indexOf(original)
+  const check=mode==='check',lib=mode==='saved',q=mode==='quick'
+  // Find the stored item at action time: another tab or an undo may have replaced the list.
+  const store=()=>lib?S.saved:S.log
+  const at=()=>{const a=store();let j=a.indexOf(original);if(j<0&&original?.id)j=a.findIndex(z=>z.id===original.id);return j}
+  const i=at()
   const review=mode!=='manual'&&!lib&&!q&&!check&&x.c!=null&&x.p!=null
   let title=lib?(i<0?'Save food':'Edit saved food'):check?'Food checker':q?'Quick calories':i>=0?'Edit entry':review?'Add to diary':'Manual entry'
   let inputs=F('n','Food name',base.n,'text','placeholder="Name your food" maxlength="180"')+
@@ -216,7 +221,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     if(d)d.open=true
   },true)
   if(check)form.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}}
-  if(i>=0)D.querySelector('.danger').onclick=()=>change(()=>a.splice(i,1),'Deleted')
+  if(i>=0)D.querySelector('.danger').onclick=()=>{const j=at();if(j<0)return sheetError('This entry was already removed.');change(()=>store().splice(j,1),'Deleted')}
   form.onsubmit=e=>{
     e.preventDefault()
     const y=read(),copy=e.submitter?.value==='copy'
@@ -238,9 +243,12 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
       $('#preview').textContent='Saved to library'
       return
     }
+    const j=i>=0?at():-1
+    if(i>=0&&j<0)return sheetError('This entry was removed in another tab.')
+    const msg=lib?'Saved to library':j>=0?'Entry updated':'Added to '+y.m.toLowerCase()
+    const was=[day,targetMeal]
     if(!lib){day=y.d;targetMeal=page===1?y.m:null}
-    const msg=lib?'Saved to library':i>=0?'Entry updated':'Added to '+y.m.toLowerCase()
-    change(()=>{if(i>=0)a[i]=y;else a.push(y)},msg)
+    if(!change(()=>{if(j>=0)store()[j]=y;else store().push(y)},msg))[day,targetMeal]=was
   }
   preview()
   if(q||check)$('#c').focus()

@@ -239,3 +239,13 @@ dialog textarea{width:100%;padding:12px;border:1px solid var(--line);border-radi
  body:not(.still) #game .yes{animation:winGlow .5s ease-out}
 }
 @keyframes winGlow{from{text-shadow:0 0 22px var(--a);transform:translateY(4px)}}
+/* Storage notices, export text and restore */
+#statusMsg:not(:empty){padding:10px clamp(16px,5vw,24px) 0}
+.notice{border:1px solid #ff888855;background:#2a1f20;border-radius:16px;padding:10px 14px}
+.notice p{margin:0 0 4px}
+.notice div{display:flex;flex-wrap:wrap;gap:4px 14px}
+.notice button{background:none;color:var(--a);padding:6px 0;font-weight:650}
+.error{color:#ff8888}
+.fileButton{display:block;text-align:center;border:1px dashed var(--line);border-radius:14px;padding:12px;margin:8px 0;cursor:pointer}
+.fileButton input{position:absolute;opacity:0;width:1px;height:1px}
+dialog textarea[readonly]{font:13px ui-monospace,Menlo,monospace}

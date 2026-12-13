@@ -122,7 +122,7 @@ function settings(){
       B('Manage saved foods','targetMeal=null;library()','wide')+B('Edit past days','go(2)','wide'))+
     section('color','Appearance',toggle('motion','Motion')+toggle('quietWins','Skip celebrations')+toggle('bars','Progress dials')+
       '<p>Accent</p><div class="swatches">'+['#95f5ca','#c4fa65','#94cfff','#b6a5ff','#eeeeee'].map((c,i)=>'<button aria-label="'+['Mint','Lime','Sky','Iris','Pearl'][i]+'" style="--swatch:'+c+'" onclick="clearTimeout(timer);document.querySelector(&quot;aside&quot;).textContent=&quot;&quot;;S.accent=&quot;'+c+'&quot;;document.body.style.setProperty(&quot;--a&quot;,S.accent);save()"></button>').join('')+'</div>')+
-    section('data','Data & export','<p>Your diary stays in this browser. Clearing site data removes it. CSV includes your logged entries.</p>'+B(icon('data')+'Export CSV','csv()','wide'))+
+    section('data','Backup & export','<p>Your diary stays in this browser only. Clearing site data removes it, so back up now and then.'+(S.backedUp?' Last backup '+friendly(S.backedUp)+'.':'')+'</p>'+B(icon('data')+'Back up everything','backup()','wide')+B('Restore a backup','restore()','wide')+B('Export CSV for spreadsheets','csv()','wide'))+
     section('target','The Drive','<button onclick="go(4)">Play NFL trivia</button><p>Practice, play a Regular drive or start a Franchise season.</p>')+
     section('info','About Ratio','<p>CTP is calories divided by protein in grams. Lower is better. Unknown carbs or fat leave totals blank.</p><p>Menus are US snapshots. Archive foods and extra protein portions are estimates. No automatic device sync, AI, label scans or live recipe lookup.</p>')
 }
@@ -153,5 +153,6 @@ async function openDrive(){
   }finally{driveLoading=false}
 }
 if(['#drive','#franchise'].includes(location.hash))page=4
+upgrade()
 render()
 startSetup()

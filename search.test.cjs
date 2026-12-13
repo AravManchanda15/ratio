@@ -121,6 +121,7 @@ assert.equal(data.log[1].c,100)
 w.localStorage.ratio=JSON.stringify({...data,goal:140})
 w.undo()
 assert.equal(JSON.parse(w.localStorage.ratio).goal,140)
-assert.match($('#statusMsg').textContent,/another tab/)
+// Undo merges with the other tab's write instead of blocking: both changes survive.
+assert.equal(JSON.parse(w.localStorage.ratio).saved[0].c,100)
 console.log('PASS — restaurant lookup, sorting, filters, pagination, archives, incomplete labels, source links, logging, undo')
 w.close()

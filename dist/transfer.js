@@ -88,10 +88,10 @@ function transfer(){
     if(p.duplicates&&!confirmed){confirmed=true;apply.textContent=(moving?'Move':'Copy')+' anyway · '+p.duplicates+' possible duplicate'+(p.duplicates===1?'':'s');return}
     const previous=S.log
     const before=JSON.stringify(S)
-    const removed=new Set(moving?p.chosen:[])
-    S.log=previous.filter(x=>!removed.has(x)).concat(JSON.parse(JSON.stringify(p.changes)))
-    if(!save()){
-      S.log=previous
+    const removed=new Set(moving?p.chosen.map(x=>x.id):[])
+    S.log=previous.filter(x=>!removed.has(x.id)).concat(JSON.parse(JSON.stringify(p.changes)))
+    if(!save()&&!blocked){
+      S=JSON.parse(before)
       $('#batchInfo').textContent='Could not save changes. Your entries are unchanged.'
       return
     }
