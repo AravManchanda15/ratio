@@ -56,11 +56,13 @@ function lookupFoods(){
 function showFoods({seq,total,rows,ready,unavailable}){
   if(seq!==foodSeq||!$('#database'))return
   dbResults=rows.map(usdaFood)
+  if(total&&ready===2&&!$('#estimateOption'))$('#database').insertAdjacentHTML('afterbegin','<div id="estimateOption">'+B(icon('meal')+'Estimate from ingredients','estimateMeal()','textButton')+'</div>')
+  if(!total)$('#estimateOption')?.remove()
   $('#foodCount').textContent=total?total.toLocaleString()+' results':''
   const status=ready<2?'<p>Loading more foods…</p>':unavailable.length?'<p>Some foods could not load.</p>'+B('Retry','foodQuery=null;lookupFoods()'):''
   $('#foodsFound').innerHTML=(total?'<div class="menuList">'+dbResults.map((x,i)=>
     B('<span><strong>'+esc(rows[i][0])+'</strong><small>'+esc(x.maker||'Estimate')+' · '+(x.s===1?'':x.s+' × ')+esc(x.u)+'</small>'+
     '<span class="macros">'+fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g protein</span></span><span class="score">'+ctp(x.c,x.p)+(x.p?'<small>CTP</small>':'')+'</span>',
     'chooseDatabase('+i+')','menuRow')).join('')+'</div>'+
-    (total>foodLimit?B('Show more foods','foodLimit+=20;lookupFoods()','wide'):''):ready===2?'<p>No matching USDA foods.</p>'+B('Enter nutrition','edit({n:query})','wide'):'')+status
+    (total>foodLimit?B('Show more foods','foodLimit+=20;lookupFoods()','wide'):''):ready===2?'<p>No matching USDA foods.</p>'+B(icon('meal')+'Estimate from ingredients','estimateMeal()','wide primary')+B('Enter nutrition','edit({n:query})','wide'):'')+status
 }

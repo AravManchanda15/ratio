@@ -1,0 +1,118 @@
+// Portion suggestions in grams. Nutrient amounts come from the bundled USDA table.
+const pantry=[
+  [167850,85,'Pulled pork (braised shoulder)','pulled pork|pork shoulder|carnitas|pork'],
+  [173344,85,'BBQ pulled pork','bbq pulled pork|pulled pork in barbecue sauce'],
+  [2707824,70,'Flour tortilla','flour tortilla|tortilla'],
+  [2707823,30,'Corn tortilla','corn tortilla'],
+  [2707198,100,'Scrambled eggs','scrambled eggs?|eggs?'],
+  [2705709,28,'Cheddar','cheddar cheese|cheddar|cheese'],
+  [2709477,80,'Hash browns','hash browns?|potatoes|potato'],
+  [2709736,30,'Salsa','salsa'],
+  [2709737,30,'Pico de gallo','pico de gallo|pico'],
+  [2705885,20,'Bacon','bacon'],
+  [2706191,60,'Pork sausage','pork sausage|sausage'],
+  [2705956,110,'Roast chicken breast','chicken breast|chicken'],
+  [2705824,110,'Steak','steak'],
+  [2705854,100,'Ground beef','ground beef|beef'],
+  [2706287,115,'Grilled salmon','salmon'],
+  [172475,100,'Firm tofu','tofu'],
+  [2708408,140,'White rice','white rice|rice'],
+  [2708414,140,'Brown rice','brown rice'],
+  [173735,85,'Black beans','black beans?|beans?'],
+  [2709223,50,'Avocado','avocado'],
+  [2705614,30,'Sour cream','sour cream'],
+  [2709719,45,'Tomatoes','tomatoes|tomato'],
+  [2709789,50,'Lettuce','lettuce|romaine'],
+  [2709795,25,'Onion','onions?'],
+  [2710186,10,'Olive oil','olive oil|oil'],
+  [2709614,50,'Spinach','spinach'],
+  [2710204,15,'Mayonnaise','mayonnaise|mayo'],
+  [2709644,90,'Cooked broccoli','broccoli'],
+  [173592,25,'Ranch dressing','ranch dressing|ranch'],
+  [2709909,75,'Corn','corn'],
+  [2707598,60,'White bread','white bread|bread|toast'],
+  [2708357,160,'Cooked pasta','pasta|spaghetti'],
+  [2708381,175,'Cooked oatmeal','oatmeal'],
+  [172470,32,'Peanut butter','peanut butter'],
+  [2705423,170,'Plain Greek yogurt','greek yogurt|yogurt'],
+  [2705385,240,'Whole milk','milk']
+]
+function suggestParts(text){
+  let words=normalize(text)
+  const selected=new Map(),excluded=new Set()
+  for(const [id,g,name,pattern] of [...pantry].sort((a,b)=>b[3].split('|')[0].length-a[3].split('|')[0].length)){
+    const re=new RegExp('\\b(?:(no|without|hold the|extra|double) )?(?:(\\d+) *(g|grams?|oz|ounces?)? )?(?:'+pattern+')\\b','g')
+    words=words.replace(re,(_,prefix,n,u)=>{
+      if(['no','without','hold the'].includes(prefix)){excluded.add(id);return ' '}
+      const grams=n&&u?Math.round(n*(u.startsWith('o')?28.35:1)):n&&id===2707198?50*n:g
+      selected.set(id,grams*(['double','extra'].includes(prefix)?2:1))
+      return ' '
+    })
+  }
+  const include=(id,grams)=>{
+    if(!excluded.has(id)&&!selected.has(id))selected.set(id,grams||pantry.find(r=>r[0]===id)[1])
+  }
+  if(/\b(burrito|wrap|quesadilla)\b/.test(words)&&!selected.has(2707823))include(2707824)
+  if(/\btacos?\b/.test(words)&&!selected.has(2707824))include(2707823)
+  if(/\b(breakfast|omelet|omelette)\b/.test(words))include(2707198)
+  if(/\b(burrito|quesadilla|omelet|omelette)\b/.test(words))include(2705709)
+  if(/\bburrito\b/.test(words)&&!words.includes('breakfast')){if(!selected.has(2708414))include(2708408,90);include(173735,65)}
+  if(/\bsandwich\b/.test(words))include(2707598)
+  if(/\bsalad\b/.test(words)&&!selected.has(2709614))include(2709789,90)
+  return [...selected].filter(([id])=>!excluded.has(id))
+}
+let recipe,ingredientData
+async function estimateMeal(item=null){
+  const text=item?.n||query
+  const pairs=item?.parts||suggestParts(text)
+  sheet('Estimate','<p>Loading ingredients…</p>')
+  const body=$('.sheetBody')
+  try{
+    if(!ingredientData){
+      const r=await fetch('foods.json')
+      if(!r.ok)throw Error()
+      ingredientData=new Map((await r.json()).map(row=>[row[6],row]))
+    }
+  }catch{body.innerHTML='<p>Ingredients could not load. Try again when connected.</p>';return}
+  if(!D.open||!body.isConnected)return
+  recipe={text,item,parts:pairs.map(p=>[...p])}
+  sheet('Estimate','<h2 class="recipeTitle">'+esc(text)+'</h2><p>Check the assumed ingredients and weights. Only listed items count. Tap a name for its USDA source.</p>'+
+    '<div id="ingredients"></div><input type="search" id="ingredientQuery" placeholder="Add ingredient" aria-label="Add ingredient" oninput="ingredientChoices()"><div id="matches"></div>',
+    '<div id="estimateTotal" aria-live="polite"></div>'+B('Review meal','reviewEstimate()','primary wide'))
+  drawIngredients()
+}
+function ingredientName(id){return pantry.find(r=>r[0]===id)?.[2]||ingredientData.get(id)[0]}
+function drawIngredients(){
+  $('#ingredients').innerHTML=recipe.parts.map(([id,g],i)=>'<div class="ingredient"><a target="_blank" rel="noopener noreferrer" href="https://fdc.nal.usda.gov/food-details/'+id+'/nutrients">'+esc(ingredientName(id))+'</a><input aria-label="'+esc(ingredientName(id))+' grams" type="number" step="any" inputmode="decimal" min=".01" max="10000" value="'+g+'" oninput="recipe.parts['+i+'][1]=this.valueAsNumber;sumIngredients()">g'+tool('close','Remove '+ingredientName(id),'recipe.parts.splice('+i+',1);drawIngredients()')+'</div>').join('')
+  sumIngredients()
+}
+function ingredientChoices(){
+  const q=keywords(V('ingredientQuery'))
+  const hits=[]
+  if(q)for(const [id,row] of ingredientData){
+    const term=keywords(ingredientName(id)+' '+row[0])
+    if(matches(term,q))hits.push([id,term.startsWith(q)?0:1,row[0].length])
+  }
+  $('#matches').innerHTML=hits.sort((a,b)=>a[1]-b[1]||a[2]-b[2]).slice(0,12).map(([id])=>B(icon('add',16)+esc(ingredientName(id)),'addPart('+id+')','wide')).join('')||(q?'<p>Try a shorter ingredient name.</p>':'')
+}
+function addPart(id){
+  recipe.parts.push([id,pantry.find(r=>r[0]===id)?.[1]||100])
+  $('#ingredientQuery').value=''
+  $('#matches').innerHTML=''
+  drawIngredients()
+}
+function sumIngredients(){
+  const valid=recipe.parts.length&&recipe.parts.every(([id,g])=>g>=.01&&g<=10000)
+  $('dialog footer .primary').disabled=!valid
+  const t=total(recipe.parts.map(([id,g])=>{
+    const [,,c,p,h,f]=ingredientData.get(id)
+    return {c,p,h,f,s:g/100}
+  }))
+  $('#estimateTotal').innerHTML=valid?'<strong>'+Math.round(t[0])+' kcal · '+(+t[1].toFixed(1))+'g protein</strong> &nbsp; CTP '+ctp(...t):'Add ingredients and enter grams'
+  return t
+}
+function reviewEstimate(){
+  const [c,p,h,f]=sumIngredients().map(n=>n==null?null:+n.toFixed(2))
+  const y={...recipe.item,n:recipe.text,c,p,h,f,s:recipe.item?.s||1,u:'meal',src:'Estimate · USDA ingredients',parts:recipe.parts,estimated:true}
+  delete y.original; edit(y,'log',recipe.item?.original)
+}

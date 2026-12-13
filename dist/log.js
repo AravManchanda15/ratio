@@ -58,7 +58,7 @@ function choose(i){
 }
 function row(x){
   let i=pool.push(x)-1
-  const small=fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+x.s+' × '+esc(x.u||'serving')+(x.extra||x.archive?' · Estimate':'')
+  const small=fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+x.s+' × '+esc(x.u||'serving')+(x.extra||x.archive||x.estimated?' · Estimate':'')
   return '<div class=row>'+B('<strong>'+esc(x.n)+'</strong><small>'+small+'</small>','choose('+i+')','name')+
     '<span class="rowRatio">'+ctp(x.c,x.p)+'</span>'+(S.saved.includes(x)?tool('add','Log '+x.n,'instant('+i+')','circle'):'')+'</div>'
 }
@@ -98,9 +98,9 @@ function nutritionFields(x){
   return '<div class="grid">'+keys.map((k,j)=>F(k,labels[j]+(j?' (g)':''),x[k],'number',
     (j<2?'required ':'')+'placeholder="'+(j<2?'Required':'Optional')+'" max="100000"')).join('')+'</div>'
 }
-function edit(x={},mode='log'){
+function edit(x={},mode='log',original=x){ if(!original)original=x;
   const base=x.base||x
-  const check=mode==='check',lib=mode==='saved',q=mode==='quick',a=lib?S.saved:S.log,i=a.indexOf(x)
+  const check=mode==='check',lib=mode==='saved',q=mode==='quick',a=lib?S.saved:S.log,i=a.indexOf(original)
   const review=mode!=='manual'&&!lib&&!q&&!check&&x.c!=null&&x.p!=null
   let title=lib?(i<0?'Save food':'Edit saved food'):check?'Food checker':q?'Quick calories':i>=0?'Edit entry':review?'Add to diary':'Manual entry'
   let inputs=F('n','Food name',base.n,'text','placeholder="Name your food" maxlength="180"')+
@@ -135,6 +135,14 @@ function edit(x={},mode='log'){
   }
   sheet(title,'<form id="entry">'+body+'</form>',actions)
   const form=$('#entry')
+  if(x.parts&&review){
+    const btn=document.createElement('button')
+    btn.type='button'
+    btn.className='textButton'
+    btn.textContent='Review '+x.parts.length+' ingredients'
+    btn.onclick=()=>estimateMeal({...read(),original:i>=0?original:null})
+    $('#nutrients').after(btn)
+  }
   let measure=x.measure,ref=base
   if($('#measure'))$('#measure').onchange=()=>{
     const next=+V('measure'),factor=x.measures[next][1]/x.measures[measure][1]
@@ -182,7 +190,7 @@ function edit(x={},mode='log'){
       panel.innerHTML=y.s?'': '<small>Enter a serving greater than zero.</small>'
       return
     }
-    const [c,p]=total(list(y.d).filter(z=>z!==x))
+    const [c,p]=total(list(y.d).filter(z=>z!==original))
     if(q)panel.innerHTML='<small>Counts as 0g protein · Daily CTP after '+ctp(c+y.c,p)+'</small>'
     else if(review){
       panel.innerHTML='<span>Daily CTP</span><div>'+(c||p?ctp(c,p)+' <small>to</small> ':'')+ctp(c+y.c*y.s,p+y.p*y.s)+'</div>'

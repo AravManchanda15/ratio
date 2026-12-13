@@ -185,3 +185,6 @@ summary::-webkit-details-marker{display:none}
 .measureBox{position:relative;display:flex;align-items:center;flex:1;min-height:46px;border-radius:14px;background:var(--surface);color:var(--ink);padding:9px 10px;gap:5px;overflow-wrap:anywhere}
 .measureBox:after{content:"⌄";margin-left:auto;color:var(--dim)}
 .measureBox select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.ingredient{display:grid;grid-template-columns:1fr 74px 12px 44px;gap:5px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ingredient a,.recipeTitle{overflow-wrap:anywhere}.ingredient input{margin:0;text-align:center;padding:6px}
+#ingredientQuery{margin:16px 0}#estimateTotal{margin-bottom:12px;font-size:14px}button:disabled{opacity:.48}
