@@ -1,14 +1,15 @@
 const reminders=['Breakfast','Lunch','Dinner','Snacks','Daily review','Franchise']
-const defaults=['08:00','12:30','19:00','16:00','21:00','20:00']
+const defaults=['08:00','12:00','19:00','16:00','21:00','20:00']
 const weekdays=['SU','MO','TU','WE','TH','FR','SA']
 const dismissed=new Set()
 function reminderSettings(){
  const plan=S.alerts||{times:[],days:weekdays}
  return '<form id="reminderSettings" onsubmit="event.preventDefault();saveReminders()"><p>Show a banner while Ratio is open. Meal reminders skip meals you’ve already logged today.</p>'+
  reminders.map((label,i)=>'<div class="notifyRow"><button type="button" role="switch" aria-checked="'+!!plan.times[i]+'" class="switch" onclick="this.setAttribute(\'aria-checked\',this.getAttribute(\'aria-checked\')!==\'true\')">'+label+'<i></i></button><input type="time" required aria-label="'+label+' reminder time" value="'+(plan.times[i]||plan.custom?.[i]||defaults[i])+'"></div>').join('')+
+ lunchAlerts.settings()+
  '<p>Repeat on</p><div class="notifyDays">'+[1,2,3,4,5,6,0].map(i=>'<button type="button" data-day="'+weekdays[i]+'" aria-label="'+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][i]+'" aria-pressed="'+plan.days.includes(weekdays[i])+'" onclick="this.setAttribute(\'aria-pressed\',this.getAttribute(\'aria-pressed\')!==\'true\')">'+weekdays[i][0]+'</button>').join('')+'</div>'+
  '<p id="notifyStatus" role="status"></p><button type="submit" class="primary wide">Save reminders</button>'+
- '<h3>When Ratio is closed</h3><p>Import your schedule into Calendar and enable Calendar alerts. These repeat even after logging. Manage or delete imported events in Calendar before importing a new schedule.</p>'+
+ '<h3>Calendar backup</h3><p>Import your schedule into Calendar and enable Calendar alerts. These repeat even after logging. Manage or delete imported events in Calendar before importing a new schedule.</p>'+
  B(icon('calendar',18)+'Export to Calendar','exportReminders()','wide')+'</form>'
 }
 function saveReminders(){
@@ -19,7 +20,9 @@ function saveReminders(){
  const output=$('#notifyStatus')
  if(times.some(Boolean)&&!days.length){output.textContent='Select at least one day.';return false}
  const previous=S.alerts
- S.alerts={times,days,custom}
+ const follow=!!times[1]&&$('#followLunch').getAttribute('aria-checked')==='true'
+ if(follow&&lunchAlerts.clock(times[1])>1339){output.textContent='Start lunch before 10:20 PM.';return false}
+ S.alerts={times,days,custom,follow}
  if(!save()){S.alerts=previous;output.textContent='Unable to save reminders.';return false}
  clearTimeout(timer);$('aside').textContent=''
  output.textContent=times.some(Boolean)?'Saved on this device.':'In-app reminders off.'
@@ -36,12 +39,14 @@ function remind(now=new Date()){
    if(!t)continue
    const [hour,minute]=t.split(':').map(Number)
    const elapsed=60*(now.getHours()-hour)+now.getMinutes()-minute
-   const id=[today,i,t].join('-')
-   if(elapsed<0||elapsed>=30||dismissed.has(id)||i<4&&list(today).some(x=>x.m===meals[i]))continue
+   const slot=i===1?lunchAlerts.slot(elapsed):0
+   if(i===1&&(slot<0||lunchAlerts.stop(hour*60+minute)))continue
+   const id=[today,i,t,slot].join('-')
+   if(elapsed<0||(i!==1&&elapsed>=30)||dismissed.has(id)||i<4&&list(today).some(x=>x.m===meals[i]))continue
    box.hidden=false
    if(box.dataset.key===id)return
    box.dataset.key=id
-   box.innerHTML='<button class="textButton">'+icon('clock',18)+(i<4?'Log '+meals[i].toLowerCase():i===4?'Review today’s diary':'Play Franchise')+'</button><button class="tool" aria-label="Dismiss reminder">'+icon('close')+'</button>'
+   box.innerHTML='<button class="textButton">'+icon('clock',18)+(i===1?lunchAlerts.labels[slot]:i<4?'Log '+meals[i].toLowerCase():i===4?'Review today’s diary':'Play Franchise')+'</button><button class="tool" aria-label="Dismiss reminder">'+icon('close')+'</button>'
    box.lastElementChild.onclick=()=>{dismissed.add(id);remind()}
    box.firstElementChild.onclick=()=>{
      dismissed.add(id)

@@ -29,6 +29,7 @@ function render(){
   $('nav .active')?.setAttribute('aria-current','page')
   if($('#period'))$('#period').setAttribute('aria-label','Trend period')
   document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('primary'))))
+  if(page===3)lunchAlerts.setup()
   if(page===1)find()
   remind()
 }
@@ -166,3 +167,12 @@ if(location.hash==='#notifications'){
 startSetup()
 
 if(location.hash==='#transfer'){history.replaceState(null,'',location.pathname);migration.open()}
+
+function logLunch(){
+ if(D.open)return
+ day=date()
+ go(0);add(1)
+}
+if(location.hash==='#lunch'){history.replaceState(null,'',location.pathname);logLunch()}
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='lunch')logLunch()})
+lunchAlerts.sync()

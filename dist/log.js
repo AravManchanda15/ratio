@@ -38,10 +38,16 @@ function startSearch(){
   go(1,true)
   $('#query').focus()
 }
+function stampLog(x){
+  const now=new Date()
+  if(x.d===date())x.loggedMinute=now.getHours()*60+now.getMinutes()
+  else delete x.loggedMinute
+  return x
+}
 function instant(i){
   let x={...pool[i],d:day,m:$('#libMeal')?.value||mealTarget()}
   if(S.review)return edit(x)
-  change(()=>S.log.push(x),'Added to '+x.m.toLowerCase())
+  change(()=>S.log.push(stampLog(x)),'Added to '+x.m.toLowerCase())
 }
 function library(){
   sheet('Saved foods & meals',targetDate()+
@@ -240,7 +246,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     }
     if(!lib){day=y.d;targetMeal=page===1?y.m:null}
     const msg=lib?'Saved to library':i>=0?'Entry updated':'Added to '+y.m.toLowerCase()
-    change(()=>{if(i>=0)a[i]=y;else a.push(y)},msg)
+    change(()=>{if(i>=0)a[i]=lib||a[i].d===y.d?{...y,loggedMinute:a[i].loggedMinute}:stampLog(y);else a.push(lib?y:stampLog(y))},msg)
   }
   preview()
   if(q||check)$('#c').focus()

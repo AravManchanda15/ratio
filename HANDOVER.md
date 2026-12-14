@@ -64,3 +64,8 @@ Use the original GitHub repository AravManchanda15/ratio and its main branch for
 
 ### Moving between origins
 Settings → Data & export → Transfer Ratio or /#transfer offers a local AES-GCM backup of the diary and Franchise storage. Download the .ratio file and keep the separate 32-character code private. Restore only your own file at the new origin before logging there. Confirm after review. Restore refuses to overwrite logs, saved foods or Franchise state. This is a snapshot, not sync. Keep the original site available during migration.
+
+## Lunch reminders
+The user wants increasing frequency, a stop after logging, and no paid subscription. Use Settings → Notifications → Lunch follow-ups for five slots at +0, 40, 65, 85 and 100 minutes from the chosen start. Logging Lunch at any time or a newly added item after the start locally stops follow-ups. Standard Calendar alerts remain independent. Apple Web Push requires iOS 16.4+, Home Screen installation and an explicit permission tap. Log from the same installed app. Browser data may differ from standalone app data.
+
+Production push requires PUSH_PUBLIC and PUSH_PRIVATE (a VAPID pair), a private production BLOB_READ_WRITE_TOKEN and the ratio-lunch Vercel Queue. Only device subscription, schedule, time zone and completion date are needed, not meals. On each scheduled delivery the worker checks current state and queues the next slot. See /api/lunch for readiness. Do not claim delivery until a device confirms it. Never commit credentials or Xiaomi tokens. Preserve CLI sign-in when available at the user's request.

@@ -38,7 +38,7 @@ function transfer(){
     })
     const chosen=items.filter(x=>selected.has(x)&&(!moving||dest!==source||(meal&&meal!==x.m)))
     if(!chosen.length)return {error:'Choose a different date or meal to move to.'}
-    const changes=days.flatMap(d=>chosen.map(x=>({...x,d,m:meal||x.m})))
+    const changes=days.flatMap(d=>chosen.map(x=>{const y={...x,d,m:meal||x.m};return d===x.d?y:stampLog(y)}))
     const duplicates=changes.filter(y=>S.log.some(x=>x.d===y.d&&x.m===y.m&&x.n===y.n&&x.c===y.c&&x.p===y.p&&x.s===y.s)).length
     return {changes,chosen,duplicates,range:friendly(dest)+(n>1?' – '+friendly(days.at(-1)):'')}
   }

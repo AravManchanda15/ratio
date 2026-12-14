@@ -55,6 +55,7 @@ function save(){
     const next=JSON.stringify(S)
     localStorage.setItem('ratio',next)
     lastRead=next
+    lunchAlerts.sync()
     return true
   }catch{
     storageWarning('Storage unavailable. Export before leaving.')

@@ -1,0 +1,30 @@
+const {hash,read,write,schedule,notify,remove}=require('../lib/delivery')
+const {randomUUID}=require('node:crypto')
+module.exports=async(req,res)=>{
+ res.setHeader('Cache-Control','no-store')
+ const fail=code=>res.status(code).json({ok:false})
+ if(!process.env.PUSH_PUBLIC||!process.env.PUSH_PRIVATE||!process.env.BLOB_READ_WRITE_TOKEN)return fail(503)
+ if(req.method==='GET')return res.json({key:process.env.PUSH_PUBLIC})
+ if(req.method!=='POST'||req.headers.origin!=='https://ratioapp-lemon.vercel.app'||!req.headers['content-type']?.startsWith('application/json'))return fail(403)
+ const {token,action,sub,days,start,zone,done}=req.body||{}
+ if(!/^[a-f0-9]{64}$/.test(token)||typeof token!=='string')return fail(400)
+ const id=hash(token)
+ try{
+   if(action==='off'){await remove(id);return res.json({ok:true})}
+   if(typeof done!=='string'||(done&&!/^\d{4}-\d{2}-\d{2}$/.test(done)))return fail(400)
+   if(action==='sync'){
+     const plan=await read(id)
+     if(!plan)return fail(404)
+     if(plan.done!==done)await write(id,{...plan,done})
+     return res.json({ok:true})
+   }
+   if(action!=='on'||!Array.isArray(days)||!days.length||days.length>7||!days.every(n=>Number.isInteger(n)&&n>=0&&n<7)||!Number.isInteger(start)||start<0||start>1339||typeof zone!=='string'||zone.length>80)return fail(400)
+   if(typeof sub?.endpoint!=='string'||sub.endpoint.length>2048||!/^https:\/\/(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com)\/[A-Za-z0-9_:/.-]+$/.test(sub.endpoint)||!sub.keys||!/^[-\w]{87}$/.test(sub.keys.p256dh)||!/^[-\w]{22}$/.test(sub.keys.auth))return fail(400)
+   new Intl.DateTimeFormat('en',{timeZone:zone})
+   const plan={sub:{endpoint:sub.endpoint,keys:{auth:sub.keys.auth,p256dh:sub.keys.p256dh}},days,start,zone,done,version:randomUUID()}
+   await notify(plan.sub,'Lunch reminders enabled. Tap to open Ratio.')
+   await schedule(id,plan)
+   await write(id,plan)
+   return res.json({ok:true})
+ }catch{return fail(502)}
+}
