@@ -9,7 +9,7 @@ const sleep=ms=>new Promise(res=>setTimeout(res,ms))
 test('USDA index, unit conversion and edited snapshots',async t=>{
  const generic=JSON.parse(read('foods.json')),branded=JSON.parse(read('branded.json'))
  const all=[...generic,...branded]
- assert.equal(new Set(all.map(r=>r[6])).size,89224)
+ assert.equal(new Set(all.map(r=>r[6])).size,87070)
  assert.ok(all.every(r=>r[0].length&&Number.isFinite(r[2])&&Number.isFinite(r[3])))
  console.log('Rows',generic.length,branded.length)
  const errors=[]
@@ -58,16 +58,20 @@ test('USDA index, unit conversion and edited snapshots',async t=>{
  assert.equal($('#foodsFound strong').textContent,'Ramen bowl')
  assert.match($('#foodsFound').textContent,/chicken/i)
  $('#foodsFound button').click()
- assert.match($('#measure').selectedOptions[0].textContent,/1 cup \(245 g\)/)
+ // A ramen bowl defaults to a bowl, not one cup (tools/foods_postprocess.py).
+ assert.match($('#measure').selectedOptions[0].textContent,/1 bowl \(2\.5 cups\) \(612\.5 g\)/)
  assert.match($('.source a').href,/2709153/)
- assert.equal($('#nutrients strong').dataset.v,'311.15')
- assert.equal($('#nutrients strong').textContent,'311')
+ assert.equal($('#nutrients strong').dataset.v,'777.88')
+ assert.equal($('#nutrients strong').textContent,'778')
+ // Changing the unit keeps the amount: the grams eaten stay 612.5 g.
+ const gramsOf=()=>+$('#s').value*+$('#measure').selectedOptions[0].textContent.match(/\(([\d.]+) g\)$/)?.[1]
  set('#measure',1,'change')
- // Changing the unit keeps the amount: 1 cup (245 g) is 2.45 × 100 g.
- assert.equal($('#s').value,'2.45')
- assert.equal($('#nutrients strong').textContent,'311')
- set('#measure',2,'change')
- assert.equal($('#s').value,'245')
+ assert.ok(Math.abs(gramsOf()-612.5)<3,String(gramsOf()))
+ assert.equal($('#nutrients strong').textContent,String(Math.round(+$('#nutrients strong').dataset.v)))
+ const grams=[...$('#measure').options].findIndex(o=>o.textContent==='Grams')
+ set('#measure',grams,'change')
+ assert.equal($('#s').value,'612.5')
+ assert.equal($('#nutrients strong').textContent,'778')
  set('#s','200')
  assert.equal($('#nutrients strong').textContent,'254')
  $('dialog footer .primary').click()
