@@ -8,7 +8,7 @@ const types={poultry:'chicken',blackened:'chicken',seasoned:'beef',sirloin:'stea
 function mainProtein(x){
   const known=x.brand==='Sweetgreen'&&Object.keys(primaryProteins).find(id=>primaryProteins[id].includes(x.title))
   if(known)return known
-  const name=normalize(x.title||x.base?.n||x.n||'')
+  const name=normalize(x.protein_source||x.title||x.base?.n||x.n||'')
   if(/\b(vegan|meatless|vegetarian|plant based|no meat|without meat)\b/.test(name))return ''
   const options=[
     ['poultry',/\b(chicken|nuggets?)\b/],['sirloin',/\bsteak\b/],

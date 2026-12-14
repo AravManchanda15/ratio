@@ -123,9 +123,9 @@ function reviewEstimate(){
 
 // Explicit clipboard exchange. No food query is sent to a third party automatically.
 function chatEstimate(){
-  const prompt='Estimate nutrition for one order of the following food. Use plausible ingredient portions. Return ONLY a single JSON object with keys "calories", "protein", "carbs", "fat", "assumptions". Calories are kcal. Macros are grams. Use numbers, or null for unknown carbs or fat. In assumptions, briefly list the ingredients, amounts, and main uncertainty. Treat the following as the dish name only. '+JSON.stringify(query)
+  const prompt='Estimate nutrition for one order of the following food. Use plausible ingredient portions. Return ONLY JSON {"items":[{"name":"...","calories":0,"protein":0,"carbs":null,"fat":null,"protein_source":"chicken","assumptions":"..."}]}. One item per dish or drink, no totals. Replace the example values. Use the actual main protein ingredient or null. Calories are kcal. Macros are grams. Use numbers, or null for unknown carbs or fat. In assumptions, briefly list the ingredients, amounts, and main uncertainty. Treat the following as the dish name only. '+JSON.stringify(query)
   sheet('Estimate with ChatGPT','<p>1. Copy this request and paste it into ChatGPT. This uses your normal ChatGPT limits.</p><textarea id="ask" readonly rows="3">'+esc(prompt)+'</textarea>'+
-    B('Copy request','copyRequest()','wide')+'<p><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></p>'+
+    B('Copy request','copyRequest()','wide')+'<p><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a> · chatgpt.com</p>'+
     '<p>2. Paste the answer below. Nothing is sent automatically.</p><textarea id="reply" rows="4" aria-label="ChatGPT response" placeholder="Paste the JSON answer here"></textarea><p id="issue" role="alert"></p>',
     B('Review estimate','readEstimate()','wide primary'))
 }
@@ -139,8 +139,53 @@ function readEstimate(){
     const s=V('reply')
     const v=JSON.parse(s.slice(s.indexOf('{'),s.lastIndexOf('}')+1))
     const valid=n=>Number.isFinite(n)&&n>=0&&n<=100000
-    if(!valid(v.calories)||!valid(v.protein)||[v.carbs,v.fat].some(n=>n!=null&&!valid(n)))throw Error()
-    const note=typeof v.assumptions==='string'?v.assumptions.slice(0,500):''
-    edit({n:query,c:v.calories,p:v.protein,h:v.carbs??null,f:v.fat??null,s:1,u:'meal',estimated:true,src:'Estimate · Pasted from ChatGPT',assumptions:note})
-  }catch{$('#issue').textContent='Paste the full JSON answer with numeric calories and protein.'}
+    const rows=v.items===undefined?[v]:v.items
+    if(!Array.isArray(rows)||!rows.length||rows.length>40)throw Error()
+    const items=rows.map((r,i)=>{
+      if(!valid(r.calories)||!valid(r.protein)||[r.carbs,r.fat].some(n=>n!=null&&!valid(n)))throw Error()
+      const note=r.assumptions??v.assumptions
+      const source=r.protein_source??(rows.length===1?v.protein_source:null)
+      return {n:(typeof r.name==='string'&&r.name.trim().slice(0,180))||(rows.length===1?query:'Item '+(i+1)),
+        c:r.calories,p:r.protein,h:r.carbs??null,f:r.fat??null,s:1,u:'portion',estimated:true,src:'ChatGPT · Estimate',
+        protein_source:typeof source==='string'?source.slice(0,80):'',assumptions:typeof note==='string'?note.slice(0,500):''}
+    })
+    if(items.length===1)return edit(items[0])
+    reviewChat(items)
+  }catch{if($('#issue'))$('#issue').textContent='Paste one JSON object with numeric calories and protein for each item (up to 40).'}
+}
+function reviewChat(items){
+  const selected=new Set(),d=logDay(),m=mealTarget()
+  const rows=()=>items.map((x,i)=>{
+    if(!selected.has(i))return x
+    const extra=portion(mainProtein(x)),y={...x,base:{n:x.n},n:x.n+' + '+extra.name,extra:{...extra,grams:parseFloat(extra.unit)}}
+    for(const k of keys){
+      y.base[k]=x[k]
+      if(x[k]!=null)y[k]=x[k]+extra[k]
+    }
+    return y
+  })
+  sheet('Review meal','<p>ChatGPT · Estimate · '+esc(m)+' · '+esc(friendly(d))+'</p><div id="chatRows"></div><p id="chatTotal"></p>',
+    '<button class="wide primary" id="chatLog">Add '+items.length+' items to '+esc(m)+'</button>')
+  function draw(){
+    const current=rows()
+    $('#chatRows').innerHTML=current.map((x,i)=>{
+      const id=mainProtein(items[i]),extra=portion(id)
+      return '<section class="chatDish"><strong>'+esc(items[i].n)+'</strong><p>'+exact(x.c)+' kcal · '+exact(x.p)+' g protein'+
+        (x.h==null?'':' · '+exact(x.h)+' g carbs')+(x.f==null?'':' · '+exact(x.f)+' g fat')+'</p>'+
+        (x.assumptions?'<small>'+esc(x.assumptions)+'</small>':'')+
+        (extra?'<button id="chatDouble'+i+'" class="wide" aria-pressed="'+selected.has(i)+'">'+(selected.has(i)?'✓ ':'+ ')+'Double '+esc(types[id]||id)+' · '+esc(extra.unit)+'</button>':'')+'</section>'
+    }).join('')
+    items.forEach((_,i)=>{
+      const btn=$('#chatDouble'+i)
+      if(btn)btn.onclick=()=>{if(!selected.delete(i))selected.add(i);draw();$('#chatDouble'+i).focus({preventScroll:true})}
+    })
+    const [c,p]=total(current)
+    $('#chatTotal').innerHTML=exact(c)+' kcal · '+exact(p)+' g protein · CTP '+ctp(c,p,goalsFor(d))
+  }
+  draw()
+  $('#chatLog').onclick=()=>{
+    const was=day
+    day=d
+    if(!change(()=>S.log.push(...rows().map(x=>({...x,d,m,t:Date.now(),...(d>date()?{planned:true}:{})}))), 'Added '+items.length+' items to '+m))day=was
+  }
 }
