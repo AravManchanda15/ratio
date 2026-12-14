@@ -18,7 +18,14 @@ node tools/diary.cjs disconnect
 Add accepts an entry or a JSON array. Use a fresh request ID per batch and keep it for retries.
 {"d":"2026-12-14","m":"Lunch","n":"Rice bowl","c":640,"p":28,"h":61,"f":30,"s":1}
 Nutrition is per serving. Omit h or f for unknown values. Use explicit local diary dates.
-Edit accepts only the changed fields. Read again before editing or deleting.
+A whole dish keeps its lines, and totals are derived from them (same math as the app):
+{"d":"2026-12-14","m":"Lunch","s":1,"base":{"n":"Sweetgreen · Crispy Rice Bowl","c":640,"p":28,"h":null,"f":null},
+ "adjustments":[{"n":"Sour cream","s":2,"u":"1 tbsp","c":24,"p":0.3,"h":0.6,"f":2.3,"once":true,"source":"USDA"}]}
+Lines: s is the quantity of the measure u, c/p/h/f per measure, omit subtracts an estimate,
+once counts the line once per order instead of per serving.
+Edit accepts the changed fields: d m s n u src planned, c p h f (flat entries only), base,
+extra (null removes), adjustments (replace), addLines, removeLines [indexes] and
+updateLines [{index,...}]. Read again before editing or deleting.
 Disconnect revokes the phone and any pending invitation. It keeps the stored diary.`
 
 class ClientError extends Error {}
@@ -71,19 +78,8 @@ function dateOK(d) {
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10) === d
 }
 
-const fields = ['n','d','m','c','p','h','f','s','src','u','estimated','edited','planned']
-const macro = n => Number.isFinite(n) && n >= 0 && n <= 1000000
-const textOK = (s,max) => typeof s === 'string' && s.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s)
-function validate(row) {
-  check(dateOK(row.d), 'An explicit calendar date is required.')
-  check(['Breakfast','Lunch','Dinner','Snacks'].includes(row.m), 'Invalid meal category.')
-  check(textOK(row.n,2000) && row.n.trim(), 'Enter a food name.')
-  check(macro(row.c) && macro(row.p) && [row.h,row.f].every(n => n === null || macro(n)), 'Invalid calories or macros.')
-  check(Number.isFinite(row.s) && row.s > 0 && row.s <= 10000, 'Invalid servings.')
-  for (const k of ['estimated','edited','planned']) check(!(k in row) || typeof row[k] === 'boolean','Flags must be boolean.')
-  for (const k of ['u','src']) check(!(k in row) || textOK(row[k], k === 'u' ? 250 : 2048),'Invalid source or unit.')
-  return row
-}
+const ops = require('../lib/diary-ops.js')
+const guard = fn => { try { return fn() } catch (e) { if (e instanceof ops.EntryError) throw new ClientError(e.message); throw e } }
 
 async function stdin() {
   const chunks = []
@@ -120,8 +116,7 @@ async function run(args, api = request, input = stdin) {
   if (cmd === 'add' || cmd === 'edit') {
     const value = await input()
     entries = cmd === 'add' && Array.isArray(value) ? value : [value]
-    check(entries.length && entries.every(x => x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length &&
-      Object.keys(x).every(k => fields.includes(k))), 'Empty or unsupported diary fields.')
+    check(entries.length && entries.every(x => x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length), 'Empty diary input.')
   }
 
   const {version,log} = await api('GET')
@@ -129,28 +124,16 @@ async function run(args, api = request, input = stdin) {
   if (cmd === 'read') return {version, log:log.filter(x => x.d >= id && x.d <= end)}
   let ids
   if (cmd === 'add') {
-    const prefix = 'e' + createHash('sha256').update('ratio:add:' + id).digest('hex').slice(0,32) + '_'
-    const t = Date.now()
-    const batch = entries.map((row,i) => validate({s:1,h:null,f:null,...row,id:prefix + i,t}))
-    ids = batch.map(x => x.id)
-    const prior = new Map(log.filter(x => x.id.startsWith(prefix)).map(x => [x.id,x]))
-    if (prior.size) {
-      check(prior.size === batch.length && batch.every(x => prior.has(x.id) && fields.every(k => x[k] === prior.get(x.id)[k])),
-        'Request ID already used with different data. Read the diary before proceeding.')
-      return {version, ids, alreadyAdded:true}
-    }
-    log.push(...batch)
+    const r = guard(() => ops.addBatch(log, entries, id))
+    ids = r.ids
+    if (r.alreadyAdded) return {version, ids, alreadyAdded:true}
   } else {
     check(Number(revision) === version, 'Stale version. Read the diary again.')
     const i = log.findIndex(x => x.id === id)
     check(i >= 0, 'Entry not found.')
     ids = [id]
     if (cmd === 'delete') log.splice(i,1)
-    else {
-      const patch = entries[0]
-      if (['c','p','h','f'].some(k => k in patch && patch[k] !== log[i][k])) patch.edited = true
-      log[i] = validate({...log[i], ...patch})
-    }
+    else log[i] = guard(() => ops.patchEntry(log[i], entries[0]))
   }
   const result = await api('PUT',{version,log})
   check(Number.isSafeInteger(result.version) && result.version > version, 'Unexpected response. Read the diary to verify the result.')

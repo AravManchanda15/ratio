@@ -34,7 +34,7 @@ test('opt-in diary sync uploads only food records, merges offline logs and detec
  get('#cloudCode').value='a'.repeat(32)
  await get('#cloudAction').onclick()
  assert.equal(remote.log.length,1,get('[data-cloud-status]').textContent)
- assert.ok(!('parts' in remote.log[0]))
+ assert.deepEqual(remote.log[0].parts,[[2,3]])
  assert.ok(!('weights' in (requests.find(x=>x.method==='PUT').body||{})))
  assert.equal(remote.log[0].h,null)
  assert.match(remote.log[0].id,/^e/)
@@ -55,7 +55,7 @@ test('opt-in diary sync uploads only food records, merges offline logs and detec
  assert.equal(local().log[0].c,131)
  await get('#cloudRemote').onclick()
  assert.equal(local().log[0].c,150)
- assert.equal(local().log[0].parts,undefined)
+ assert.deepEqual(local().log[0].parts,[[2,3]])
  remote.log.splice(0,1);remote.version++
  await w.eval('diaryCloud.sync()')
  assert.equal(local().log.length,2)

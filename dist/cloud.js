@@ -1,15 +1,10 @@
-// The wire format is deliberately smaller than the local diary. No settings,
+// The wire format carries food entries only (see dist/dish.js). No settings,
 // credentials, game state, watch activity, profile or weights travel with it.
 const diaryCloud=(()=>{
  const storage='ratio.connection.v1'
  const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
- const row=x=>{
-   const y={id:x.id,t:x.t||0,d:x.d,m:x.m,n:x.n,c:x.c,p:x.p,h:x.h??null,f:x.f??null,s:x.s??1}
-   for(const k of ['u','src'])if(x[k])y[k]=x[k]
-   for(const k of ['estimated','edited','planned'])if(x[k])y[k]=true
-   if(x.extra||x.adjustments?.length||x.archive)y.estimated=true
-   return y
- }
+ // Whole dishes travel: base, extra, ingredient lines and sources (dist/dish.js).
+ const row=x=>ratioDish.wire(x)
  function identify(log,legacy=false){
    const ids=new Set()
    for(const x of log){
@@ -37,7 +32,7 @@ const diaryCloud=(()=>{
      // replacement of the nutrition must not silently restore the old recipe.
      if(x&&['n','c','p','h','f','u','s'].every(k=>a[k]===b[k])){
        const copy={...x,...b}
-       for(const k of ['planned','edited','estimated','src'])if(!b[k])delete copy[k]
+       for(const k of ['planned','edited','estimated','src',...ratioDish.RICH])if(b[k]==null)delete copy[k]
        result.push(copy)
      }else result.push(b)
    }
@@ -106,6 +101,12 @@ const diaryCloud=(()=>{
      const log=result.map(row)
      const remote=same(log,current.log.map(row))?current:await call('PUT',{version:current.version,log})
      if(!canApply()||before!==JSON.stringify(S.log)){queue();return}
+     // The server recomputes dish totals. Adopt its copy so the next sync sees no change.
+     const stored=index(remote.log)
+     for(const [i,x] of result.entries()){
+       const b=stored.get(x.id)
+       if(b&&!same(row(x),b))result[i]=b
+     }
      if(!same(S.log,result)){
        applying=true
        const old=S.log
@@ -138,9 +139,9 @@ const diaryCloud=(()=>{
    const pair=!session||repair
    sheet('Cloud diary','<div id="cloudPanel"><p data-cloud-status role="status">'+esc(status())+'</p>'+
     (pair?'<h2>Connect this diary</h2><p>This shares '+S.log.length+' existing entries and future food logs with the owner of this Ratio workspace. The owner can read, add, change and delete entries. Only use a code from your own workspace.</p>'+
-      '<p>Nutrition, portions, food names, sources and dates sync through private Vercel storage. Recipe details, weight, settings, saved foods and watch data remain local. Keep a backup. Reconnecting replaces the previous device connection.</p>'+
+      '<p>Nutrition, portions, ingredient lines, food names, sources and dates sync through private Vercel storage. Weight, settings, saved foods and watch data remain local. Keep a backup. Reconnecting replaces the previous device connection.</p>'+
       '<label>Single-use pairing code<input id="cloudCode" type="password" autocomplete="off" autocapitalize="off" placeholder="Paste code"></label>':
-      '<p>Food log changes sync when you open Ratio, return online or save. Keep logging offline on this device. Edits made in the workspace to nutrition or amounts replace the dish with its new totals.</p>'+
+      '<p>Food log changes sync when you open Ratio, return online or save. Keep logging offline on this device. Whole dishes sync with their ingredient lines.</p>'+
       '<div id="cloudConflict"></div><button class="wide" id="cloudRepair">Use a new pairing code</button><button class="wide" id="cloudOff">Disconnect this device</button><p>Disconnecting stops sync. Both copies remain.</p>')+
      '</div>', '<button class="primary wide" id="cloudAction">'+(pair?'Connect and sync food log':'Sync now')+'</button>')
    if(!pair){
