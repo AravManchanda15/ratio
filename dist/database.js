@@ -7,19 +7,19 @@ function amountNumber(t){
   const f=t.match(/^(\d+)\s+(\d+)\/(\d+)$/)||t.match(/^()(\d+)\/(\d+)$/)
   return f?(+f[1]||0)+f[2]/f[3]:+t
 }
-function foodAmount(){
+function foodAmount(queryText=query){
   const n='(\\d+(?:\\.\\d+)?(?:\\s+\\d+\\/\\d+)?|\\d+\\/\\d+|[½¼¾]|half|a half|quarter|an?|one|two|three|four|five|six)'
-  const lead=query.match(new RegExp('^'+n+'\\s*('+AMOUNT_UNITS+')?\\.?\\s+(?:of\\s+)?(.+)$','i'))
-  const trail=!lead&&query.match(new RegExp('^(.+?)\\s+'+n+'\\s*('+AMOUNT_UNITS+')?\\.?$','i'))
+  const lead=queryText.match(new RegExp('^'+n+'\\s*('+AMOUNT_UNITS+')?\\.?\\s+(?:of\\s+)?(.+)$','i'))
+  const trail=!lead&&queryText.match(new RegExp('^(.+?)\\s+'+n+'\\s*('+AMOUNT_UNITS+')?\\.?$','i'))
   const m=lead?[lead[1],lead[2],lead[3]]:trail?[trail[2],trail[3],trail[1]]:null
-  if(!m)return {text:query}
+  if(!m)return {text:queryText}
   const qty=amountNumber(m[0].toLowerCase())
-  if(!(qty>0)||qty>10000||(!m[1]&&/^(an?|one)$/i.test(m[0])&&!lead))return {text:query}
-  if(/^(an?)$/i.test(m[0])&&!m[1])return {text:query}
+  if(!(qty>0)||qty>10000||(!m[1]&&/^(an?|one)$/i.test(m[0])&&!lead))return {text:queryText}
+  if(/^(an?)$/i.test(m[0])&&!m[1])return {text:queryText}
   // Numbers that are part of a name: Five Guys, 7 layer burrito, 12 grain bread, 3 bean salad.
-  if(!m[1]&&/^(guys|layers?|grains?|beans?|spices?|cheeses?|alarm|stars?|cheese\b.*\bpizza)\b/i.test(m[2]))return {text:query}
+  if(!m[1]&&/^(guys|layers?|grains?|beans?|spices?|cheeses?|alarm|stars?|cheese\b.*\bpizza)\b/i.test(m[2]))return {text:queryText}
   // "premier protein 30g" names the protein content, not the amount eaten.
-  if(!lead&&/^g/i.test(m[1]||'')&&/protein/i.test(m[2]))return {text:query}
+  if(!lead&&/^g/i.test(m[1]||'')&&/protein/i.test(m[2]))return {text:queryText}
   return {text:m[2],n:qty,unit:m[1]?.toLowerCase()}
 }
 // Generic rows list their default portion first (tools/foods_postprocess.py picks it).
@@ -91,7 +91,9 @@ function lookupFoods(relatedLimit=10){
   },100)
 }
 function showFoods({seq,total,rows,related=[],relatedTotal=0,ready,unavailable}){
-  if(seq!==foodSeq||!$('#database'))return
+  if(seq!==foodSeq)return
+  if($('#partResults'))return $('#partResults').receive?.({seq,total,rows,ready,unavailable})
+  if(!$('#database'))return
   const combined=rows.concat(related)
   dbResults=combined.map(r=>usdaFood(r))
   if(total&&ready===2&&!$('#estimateOption'))$('#database').insertAdjacentHTML('beforeend','<div id="estimateOption"><small>Not quite it?</small>'+B(icon('meal')+'Estimate from ingredients','estimateMeal()','textButton')+B('Use ChatGPT','chatEstimate()','textButton')+'</div>')

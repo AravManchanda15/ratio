@@ -4,6 +4,7 @@ function foodIndex(reply){
   const index=[],unavailable=[]
   // Surface a familiar preparation before similarly named products, condiments or side dishes.
   const staples={
+    'sour cream':2705614,
     almond:2707486,oat:2708489,yogurt:171284,chip:2709422,hamburger:2706920,'boiled egg':2707154,
     sushi:2708959,bean:173735,pb:172470,egg:2707154, pizza:2708614, 'cheese pizza':2708614, 'pizza cheese':2708614,
     pancake:2708299,tofu:172475,tuna:2706311,rice:2708408,'white rice':2708408,

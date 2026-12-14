@@ -49,11 +49,11 @@ function readBackup(text){
   if(!Array.isArray(raw?.log))throw Error('This backup has no diary entries list.')
   return {data,drive:parsed?.app==='ratio'&&typeof parsed.drive==='object'?parsed.drive:null,franchise:parsed?.app==='ratio'&&parsed.franchise&&typeof parsed.franchise==='object'?parsed.franchise:null}
 }
-const sameFood=(a,b)=>a.d===b.d&&a.m===b.m&&a.n===b.n&&a.s===b.s&&keys.every(k=>a[k]===b[k])
+const sameFood=(a,b)=>a.d===b.d&&a.m===b.m&&sameDish(a,b)
 function mergeBackup(into,from){
   const ids=new Set(into.log.map(x=>x.id)),savedIds=new Set(into.saved.map(x=>x.id))
   const log=from.log.filter(x=>!ids.has(x.id)&&!into.log.some(y=>sameFood(x,y)))
-  const saved=from.saved.filter(x=>!savedIds.has(x.id)&&!into.saved.some(y=>y.n===x.n&&y.s===x.s&&keys.every(k=>x[k]===y[k])))
+  const saved=from.saved.filter(x=>!savedIds.has(x.id)&&!into.saved.some(y=>sameDish(y,x)))
   into.log.push(...log);into.saved.push(...saved)
   into.dayMarks={...from.dayMarks,...into.dayMarks}
   into.activity={...from.activity,...into.activity}

@@ -111,7 +111,7 @@ function showTab(k){
 }
 // Recent and frequent foods come from the diary itself: newest first by entry time,
 // one row per food and portion.
-const foodKey=x=>[x.n,x.s,x.u,...keys.map(k=>x[k])].join('|')
+const foodKey=x=>[x.n,x.s,x.u,ingredientKey(x),...keys.map(k=>x[k])].join('|')
 function asNew(x){
   const y=hydrate({...x})
   delete y.id;delete y.t;delete y.d;delete y.m;delete y.planned;delete y.loggedMinute
@@ -201,7 +201,7 @@ function choose(i){
 }
 // plus: a one-tap ＋ that logs to the Log sheet's destination.
 function fromChatGPT(x){return /chatgpt/i.test(x.src||'')}
-function isEstimate(x){return !!(x.extra||x.archive||x.estimated||fromChatGPT(x)||/^estimate/i.test(x.src||''))}
+function isEstimate(x){return !!(x.adjustments?.length||x.extra||x.archive||x.estimated||fromChatGPT(x)||/^estimate/i.test(x.src||''))}
 function provenance(x){
   if(x.edited)return 'Edited'
   if(fromChatGPT(x))return 'ChatGPT'
@@ -242,6 +242,7 @@ function logSavedMeal(x,factor,d,m){
   const rows=x.items.map(item=>{
     const y=mealSnapshot(item)
     y.s*=factor
+    scaleIngredients(y,factor)
     // By-weight extras describe the whole entry. Scale that snapshot too,
     // otherwise opening the logged item would restore the original extra.
     if(y.extra&&byWeight(y)&&factor!==1){
@@ -339,6 +340,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   const details=review?'<details id="correction"><summary>'+icon('manual',16)+'Edit nutrition</summary>'+inputs+'</details>':inputs
   const amount=stepper(x)
   const customize=!q&&!check
+  const builderSlot=customize?'<div id="dishBuilder"></div>':''
   const footer=(label,value,cls='primary')=>'<button type="button" data-for="entry" class="wide '+cls+'" value="'+value+'">'+label+'</button>'
   const submit=footer(lib?'Save to library':i>=0?'Save changes':'Add to '+(x.m||mealTarget()),'submit')
   const remove=i<0?'':B(icon('trash',17)+'Delete','','danger')
@@ -362,12 +364,12 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   }else if(review){
     const heading=x.brand&&x.title&&base.n===x.brand+' · '+x.title?x.title:base.n
     body='<div class="foodTitle"><div><h1 title="'+esc(heading)+'">'+esc(heading)+'</h1><div id="foodSource">'+sourceLine(x)+'</div>'+'</div><div id="foodScore"></div></div>'+
-      amount+'<div id="nutrients" class="nutrients"></div>'+(customize?extraControls(x,x.extra?.id||requestedProtein(x,x.request)):'')+destination(x,i<0)+
+      amount+'<div id="nutrients" class="nutrients"></div>'+(customize?extraControls(x,x.extra?.id||requestedProtein(x,x.request)):'')+builderSlot+destination(x,i<0)+
       '<div class="moreFields">'+details+remove+'</div>'
   }else{
-    body=sourceLine(x)+details+(customize?extraControls(x,x.extra?.id||''):'')+amount+(lib?'':destination(x,i<0))+remove
+    body=sourceLine(x)+details+(customize?extraControls(x,x.extra?.id||''):'')+builderSlot+amount+(lib?'':destination(x,i<0))+remove
   }
-  const existing=S.saved.findIndex(y=>y.n===x.n&&keys.every(k=>y[k]===x[k])&&y.s===x.s)
+  const existing=S.saved.findIndex(y=>sameDish(y,x))
   if(!lib&&!q&&!check){
     actions='<div class="submitRow">'+submit+'<button type="button" data-for="entry" value="copy" class="tool bookmark'+(existing>=0?' marked':'')+
       '" aria-label="Save to library">'+icon('save',23)+'<span>Save</span></button></div>'
@@ -388,7 +390,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     btn.type='button'
     btn.className='textButton'
     btn.textContent='Review '+x.parts.length+' ingredients'
-    btn.onclick=()=>estimateMeal({...read(),original:i>=0?original:null})
+    btn.onclick=()=>{try{estimateMeal({...read(),original:i>=0?original:null})}catch(e){sheetError(e.message)}}
     $('#nutrients').after(btn)
   }
   let measure=x.measure,ref=x.sourceValues||base
@@ -409,7 +411,9 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     $('#s').value=quantity
     preview()
   }
-  function read(){
+  const builder=customize?mountBuilder(x,readBase,preview):null
+  function read(){return builder?builder.read():readBase()}
+  function readBase(){
     const y={...x,n:q?'Quick calories':V('n')||(check?'':'Unnamed food'),u:x.u||'serving',s:q?1:+V('s')}
     for(let k of keys)y[k]=form.querySelector('#'+k)&&V(k)!==''?+V(k):null
     if(q&&y.p==null)y.p=0
@@ -462,14 +466,21 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     }).join('')+'</div>'
   }
   function preview(){
-    const y=read(),panel=$('#preview'),known=y.c!=null&&y.p!=null&&y.c>=0&&y.p>=0
+    const panel=$('#preview')
+    let y
+    try{y=read()}catch(e){
+      panel.textContent=e.message
+      if(review){$('#nutrients').textContent='Check ingredient amounts';$('#foodScore').textContent='—'}
+      return
+    }
+    const known=y.c!=null&&y.p!=null&&y.c>=0&&y.p>=0
     if(check)return comparison(panel)
     if(y.measures)D.querySelectorAll('.adjust button').forEach((btn,i)=>btn.setAttribute('aria-label',(i?'Increase':'Decrease')+' by '+(y.u==='Grams'?'10 grams':'a quarter')))
     if(customize)extraInfo(x,y)
     if(review){
       const name=y.base?.n||y.n
       $('.foodTitle h1').textContent=(x.brand&&x.title&&name===x.brand+' · '+x.title)?x.title:name
-      $('#foodSource').innerHTML=(y.edited?'<small>Edited · original source</small>':'')+sourceLine(y)
+      $('#foodSource').innerHTML=(y.adjustments?.length?'<small>Customized · Estimate</small>':'')+(y.edited?'<small>Edited · original source</small>':'')+sourceLine(y)
       $('#foodScore').innerHTML=(known?ctp(y.c,y.p):'—')+'<small>CTP</small>'
       $('#nutrients').innerHTML=keys.map((k,j)=>'<div><strong data-v="'+(y[k]==null?'':exact(y[k]*y.s))+'">'+(y[k]==null?'':fmt(y[k]*y.s)+(j?'<em>g</em>':''))+'</strong><small>'+labels[j]+'</small></div>').join('')
     }
@@ -492,7 +503,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     if($('#unitNote'))$('#unitNote').textContent=y.u==='serving'?'':y.u
     const bookmark=$('.bookmark')
     if(bookmark){
-      const marked=S.saved.some(item=>item.n===y.n&&item.s===y.s&&keys.every(k=>item[k]===y[k]))
+      const marked=S.saved.some(item=>sameDish(item,y))
       bookmark.classList.toggle('marked',marked)
       bookmark.setAttribute('aria-pressed',String(marked))
     }
@@ -508,7 +519,9 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   form.addEventListener('input',()=>{bigOk=false})
   for(const btn of D.querySelectorAll('[data-for="entry"]'))btn.onclick=()=>{if(ready(form))run(btn)}
   function run(submitter){
-    const y=read(),copy=submitter?.value==='copy'
+    let y
+    try{y=read()}catch(e){return sheetError(e.message)}
+    const copy=submitter?.value==='copy'
     // Soft check: very large servings are usually a typo (grams typed as servings).
     if(!copy&&!check&&!q&&y.s>50&&!y.measures?.length&&!bigOk){
       bigOk=true
@@ -517,14 +530,14 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     }
     if(check)return edit({c:y.c,p:y.p,n:y.n,s:y.s},'manual')
     if(copy||lib){delete y.d;delete y.m}
-    if(copy&&S.saved.some(item=>item.n===y.n&&item.s===y.s&&keys.every(k=>item[k]===y[k]))){
+    if(copy&&S.saved.some(item=>sameDish(item,y))){
       $('.bookmark').classList.add('marked')
       $('#preview').textContent='Already in your library'
       return
     }
     if(copy){
       clearTimeout(timer);$('aside').innerHTML=''
-      S.saved.push(y)
+      S.saved.push(mealSnapshot(y))
       const ok=save()
       if(!ok){S.saved.pop();$('#preview').textContent='Could not save in this browser';return}
             $('.bookmark').setAttribute('aria-pressed','true')
@@ -541,6 +554,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   }
   if(check){$('#s').min='0.001';selectSlot(0)}
   else preview()
+  if(builder&&x.ingredientQuery)builder.open(-1,x.ingredientQuery)
   if(q||check)$('#c').focus()
 }
 function quickPlus(n){
