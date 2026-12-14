@@ -36,6 +36,8 @@ The app includes manual and calorie-only logging, saved foods and meals, a food 
 
 ## Vercel
 
-[Import this GitHub repository](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2FAravManchanda15%2Fratio) using the repository root. The checked-in vercel.json publishes dist directly. Connect main for production and use other branches for preview deployments.
+[Open Ratio](https://ratioapp-lemon.vercel.app/) · [Vercel project](https://vercel.com/aravmanchanda15/ratioapp)
+
+The production branch is main. Vercel serves dist directly. Use other branches for previews.
 
 Browser storage is separate for each origin. Use Settings → Data & export → Transfer Ratio to move your own encrypted backup to a new site. Keep the file and transfer code private. Only restore files you made yourself.
