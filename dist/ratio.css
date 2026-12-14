@@ -471,3 +471,11 @@ dialog>header .skip{min-height:44px;margin-right:4px}
 
 .lookup input::-webkit-search-cancel-button{display:none}
 .kpis strong small{display:inline;font-size:14px;color:var(--dim);margin-left:2px}
+.listhead{margin:16px 0 6px}
+@media(max-width:389px){dialog.logSheet>header h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.destChip{max-width:84%;font-size:14px}.chips button,.dateChip{padding:0 10px;font-size:13px}}
+.tabs button{white-space:nowrap}
+.dbFilters button{min-height:40px;border-radius:99px;font-size:13px}
+main .setting{margin:0;border-radius:0;border-bottom-width:0;padding:0 16px}
+main .setting:first-of-type{border-radius:16px 16px 0 0}
+main .setting:last-of-type{border-radius:0 0 16px 16px;border-bottom-width:1px}
+main .setting summary{min-height:52px;font-size:15px}

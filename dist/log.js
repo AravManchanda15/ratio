@@ -88,9 +88,9 @@ function openLog(tab,carry=false){
   logOpen=true
   sheet('Log to',targetDateHTML()+'<div id="destPick" class="destPick" hidden></div>'+
     '<form class="lookup" data-enter="" onsubmit="return false">'+icon('search',20)+
-    '<input type="search" enterkeyhint="search" placeholder="Search foods and restaurants" aria-label="Restaurant, dish or food" id="query" value="'+esc(query)+'" oninput="newQuery()" autocomplete="off">'+
+    '<input type="search" enterkeyhint="search" placeholder="Food or restaurant" aria-label="Restaurant, dish or food" id="query" value="'+esc(query)+'" oninput="newQuery()" autocomplete="off">'+
     B(icon('close',16),'clearQuery()','clearQuery" aria-label="Clear search')+'</form><div id="loadbar" aria-hidden="true"></div>'+
-    '<div class="tabs" role="tablist" aria-label="Log from">'+[['recent','Recent'],['saved','Saved'],['meals','Meals'],['quick','Quick add']].map(([k,t])=>
+    '<div class="tabs" role="tablist" aria-label="Log from">'+[['recent','Recent'],['saved','Saved'],['meals','Meals'],['quick','Quick']].map(([k,t])=>
       '<button type="button" role="tab" data-tab="'+k+'" aria-selected="'+(k===logTab)+'" onclick="showTab(this.dataset.tab)">'+t+'</button>').join('')+'</div>'+
     '<div id="results"></div><div id="packaged"></div>','',destChip())
   D.classList.add('logSheet')

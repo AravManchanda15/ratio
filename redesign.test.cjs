@@ -121,3 +121,13 @@ test('Trends marks unlogged and incomplete days, draws the goal and counts goal 
   assert.match(el('.chart small').textContent, /1 complete day · 2 incomplete left out/)
   assert.equal(el('.chart b').textContent, '120g', 'the average uses complete days only')
 })
+
+test('keyboard: / opens search, n opens Log, arrows change the day', t => {
+  const { w, el } = diary(t)
+  const key = k => w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true }))
+  key('ArrowLeft')
+  assert.equal(w.eval('day'), w.eval('date(-1)'))
+  key('n')
+  assert.ok(el('dialog').open)
+  assert.ok(el('#query'))
+})

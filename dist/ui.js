@@ -77,7 +77,7 @@ function home(){
     const copy=S.groups&&a.length&&!group.length&&yesterday.some(x=>x.m===m)?B(icon('copy',15)+'Copy yesterday’s '+m.toLowerCase(),'copyYesterday('+i+')','textButton copyMeal'):''
     const sorted=S.groups?group:group.slice().sort((x,y)=>(x.t||0)-(y.t||0))
     return '<div class="group"><div class="groupTop">'+B('<span class="glyph tint'+mode+'">'+icon(S.groups?m:'meal',22)+'</span><span>'+m+
-      (group.length?'<small>'+fmt(cal)+' kcal · '+fmt(pro)+'g protein</small>':'')+'</span>','add('+mode+')','mealName')+
+      (group.length?'<small>'+fmt(cal)+' kcal · '+fmt(pro)+'g P</small>':'')+'</span>','add('+mode+')','mealName')+
       (group.length?tool('save','Save '+m.toLowerCase()+' as a meal','bundle('+i+')'):'')+tool('add','Add to '+m,'add('+mode+')','circle')+'</div>'+
       sorted.map(x=>row(x)).join('')+copy+'</div>'
   }).join('')
@@ -187,6 +187,14 @@ async function openDrive(){
   }finally{driveLoading=false}
 }
 if(['#drive','#franchise'].includes(location.hash))page=4
+// Laptop shortcuts: / searches, n opens Log, arrow keys change the diary day.
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||D.open||e.target.closest?.('input,select,textarea,[contenteditable]'))return
+  if(page===4)return
+  if(e.key==='/'){e.preventDefault();openLog(null,false);$('#query').focus()}
+  else if(e.key==='n'){e.preventDefault();add()}
+  else if(page===0&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();shiftDay(e.key==='ArrowLeft'?-1:1)}
+})
 upgrade()
 render()
 startSetup()
