@@ -37,3 +37,10 @@ test('without a calorie cap the helper works and disappears when protein is met'
   assert.ok(data().log[0].fdc)
   assert.equal(all('.proteinChip').length,0)
 })
+test('fractional protein and calories agree across dashboard and suggestions',t=>{
+ const {el,click}=diary(t,{now,initial:{cal:1600,log:[food('Bowl',796.85,57.69)]}})
+ assert.match(el('.dashboard .pro').textContent,/72g/)
+ assert.match(el('.proteinChip').textContent,/72 g to go · 803 kcal left/)
+ click('.proteinChip')
+ assert.match(el('dialog').textContent,/72 g to go · 803 kcal left/)
+})

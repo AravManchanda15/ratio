@@ -5,7 +5,7 @@ const dismissed=new Set()
 function reminderSettings(){
  const plan=S.alerts||{times:[],days:weekdays}
  return '<form id="reminderSettings" onsubmit="return false"><p>Pick your reminders. They appear in Ratio while open. Enable push below for lock screen alerts. Meal reminders skip meals you’ve already logged today.</p>'+
- reminders.map((label,i)=>'<div class="notifyRow"><button type="button" role="switch" aria-checked="'+!!plan.times[i]+'" class="switch" onclick="this.setAttribute(\'aria-checked\',this.getAttribute(\'aria-checked\')!==\'true\')">'+label+'<i></i></button><input type="time" required aria-label="'+label+' reminder time" value="'+(plan.times[i]||plan.custom?.[i]||alertDefaults[i])+'"></div>').join('')+
+ reminders.map((label,i)=>'<div class="notifyRow"><button type="button" role="switch" aria-checked="'+!!plan.times[i]+'" class="switch" onclick="this.setAttribute(\'aria-checked\',this.getAttribute(\'aria-checked\')!==\'true\')">'+label+'<i></i></button><input type="time" required aria-label="'+label+' reminder time" value="'+esc(plan.times[i]||plan.custom?.[i]||alertDefaults[i])+'"></div>').join('')+
  lunchAlerts.settings()+
  '<p>Repeat on</p><div class="notifyDays">'+[1,2,3,4,5,6,0].map(i=>'<button type="button" data-day="'+weekdays[i]+'" aria-label="'+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][i]+'" aria-pressed="'+plan.days.includes(weekdays[i])+'" onclick="this.setAttribute(\'aria-pressed\',this.getAttribute(\'aria-pressed\')!==\'true\')">'+weekdays[i][0]+'</button>').join('')+'</div>'+
  '<p id="notifyStatus" role="status"></p><button type="button" id="saveAlerts" onclick="ready(&quot;reminderSettings&quot;)&amp;&amp;saveReminders()" class="primary wide">Save reminders</button>'+

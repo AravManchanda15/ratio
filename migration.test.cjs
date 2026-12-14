@@ -25,3 +25,10 @@ test('failed diary write rolls back season',()=>{
  assert.throws(()=>api.restore(diary,season),/quota/)
  assert.equal(values.size,0)
 })
+test('Drive progress survives encrypted transfer',async()=>{
+ const {api,values}=setup()
+ const {code,file}=await api.encode(diary,season,{plays:2})
+ const saved=await api.decode(file,code)
+ api.restore(saved.diary,saved.season,saved.drive)
+ assert.deepEqual(JSON.parse(values.get('ratio.drive.v1')),{plays:2})
+})

@@ -219,7 +219,7 @@ function notificationRoute(route){
  const i=['breakfast','lunch','dinner','snacks','diary','franchise'].indexOf(route)
  if(i<0||D.open)return
  day=date()
- if(i===5){go(4);if(typeof Franchise!=='undefined')Franchise.open();return}
+ if(i===5){location.hash='franchise';go(4);if(typeof Franchise!=='undefined')Franchise.open();return}
  go(0);if(i<4)add(i)
 }
 if(/^#(breakfast|lunch|dinner|snacks|diary)$/.test(location.hash)){

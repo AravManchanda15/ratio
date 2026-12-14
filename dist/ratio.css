@@ -540,7 +540,7 @@ main .setting summary{min-height:52px;font-size:15px}
 #compareSlots{margin-bottom:14px}
 #compareSlots button{min-height:44px;font-size:14px}
 #compareSlots [aria-pressed=true]{color:var(--a);box-shadow:inset 0 0 0 1px var(--a)}
-.chatDish{padding:16px 0;border-bottom:1px solid #ffffff17}
+.chatDish{padding:16px;margin-bottom:10px;border:1px solid #ffffff17}
 .chatDish p{margin:5px 0}
 .chatDish button{margin-top:10px}
 .chatDish button[aria-pressed=true]{color:var(--a);background:#95f5ca14}

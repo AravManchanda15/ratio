@@ -25,8 +25,8 @@ function proteinChip(d,a){
   if(d!==date())return ''
   const {need,left}=proteinBudget(d,a)
   if(need<=0)return ''
-  const budget=left===Infinity?'': ' · '+Math.max(0,Math.floor(left))+' kcal left'
-  return B(icon('target',18)+'<span>Hit my protein<small>'+Math.ceil(need)+' g to go'+budget+'</small></span>'+icon('next',16),'proteinHelp()','proteinChip')
+  const budget=left===Infinity?'': ' · '+Math.max(0,Math.round(left))+' kcal left'
+  return B(icon('target',18)+'<span>Hit my protein<small>'+fmt(need)+' g to go'+budget+'</small></span>'+icon('next',16),'proteinHelp()','proteinChip')
 }
 function proteinPicks(left){
   const seen=new Set()
@@ -50,7 +50,7 @@ function proteinHelp(){
       '<div class="projection"><small>Day CTP</small>'+ctp(c+kcal,p+protein,g)+'</div>'+
       '<button type="button" class="tool circle plus" aria-label="Log '+esc(x.n)+'" data-choice="'+(i+offset)+'">'+icon('add')+'</button></div>'
   }).join('')+'</div>'
-  sheet('Hit my protein','<p>'+Math.ceil(need)+' g to go'+(left===Infinity?'':' · '+Math.max(0,Math.floor(left))+' kcal left')+'</p>'+
+  sheet('Hit my protein','<p>'+fmt(need)+' g to go'+(left===Infinity?'':' · '+Math.max(0,Math.round(left))+' kcal left')+'</p>'+
     (choices.length?'<label class="proteinDest">Today'+pick('proteinMeal',meals,meal())+'</label>'+
       group('Frequent & saved',personal,0)+group('USDA staples',staples,personal.length):
       '<p>None of these portions fit the calories left today.</p>'))

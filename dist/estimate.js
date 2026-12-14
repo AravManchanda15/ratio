@@ -170,8 +170,8 @@ function reviewChat(items){
     const current=rows()
     $('#chatRows').innerHTML=current.map((x,i)=>{
       const id=mainProtein(items[i]),extra=portion(id)
-      return '<section class="chatDish"><strong>'+esc(items[i].n)+'</strong><p>'+exact(x.c)+' kcal · '+exact(x.p)+' g protein'+
-        (x.h==null?'':' · '+exact(x.h)+' g carbs')+(x.f==null?'':' · '+exact(x.f)+' g fat')+'</p>'+
+      return '<section class="chatDish"><strong>'+esc(items[i].n)+'</strong><p>'+fmt(x.c)+' kcal · '+fmt(x.p)+' g protein'+
+        (x.h==null?'':' · '+fmt(x.h)+' g carbs')+(x.f==null?'':' · '+fmt(x.f)+' g fat')+'</p>'+
         (x.assumptions?'<small>'+esc(x.assumptions)+'</small>':'')+
         (extra?'<button id="chatDouble'+i+'" class="wide" aria-pressed="'+selected.has(i)+'">'+(selected.has(i)?'✓ ':'+ ')+'Double '+esc(types[id]||id)+' · '+esc(extra.unit)+'</button>':'')+'</section>'
     }).join('')
@@ -180,7 +180,7 @@ function reviewChat(items){
       if(btn)btn.onclick=()=>{if(!selected.delete(i))selected.add(i);draw();$('#chatDouble'+i).focus({preventScroll:true})}
     })
     const [c,p]=total(current)
-    $('#chatTotal').innerHTML=exact(c)+' kcal · '+exact(p)+' g protein · CTP '+ctp(c,p,goalsFor(d))
+    $('#chatTotal').innerHTML=fmt(c)+' kcal · '+fmt(p)+' g protein · CTP '+ctp(c,p,goalsFor(d))
   }
   draw()
   $('#chatLog').onclick=()=>{
