@@ -1,7 +1,7 @@
 # Ratio • project handover
 
 ## Intent
-Ratio is a mobile-first food diary for comparing calories per gram of protein (CTP). Lower is better. The user wants daily logging to feel fast enough to use one-handed on iPhone in Safari or from the Home Screen. They also work from a laptop. The running app is hosted privately through ChatGPT Sites. Preserve that audience, URL, and storage key during updates. The Sites Git repository and GitHub are separate remotes. Keep this document and the GitHub source in step with development. Source publication never includes personal food logs or credentials.
+Ratio is a mobile-first food diary for comparing calories per gram of protein (CTP). Lower is better. The user wants daily logging to feel fast enough to use one-handed on iPhone in Safari or from the Home Screen. They also work from a laptop. The running app is publicly accessible without sign-in through ChatGPT Sites. Preserve that audience, URL, and storage key during updates. The Sites Git repository and GitHub are separate remotes. Keep this document and the GitHub source in step with development. Source publication never includes personal food logs or credentials.
 
 ## Product preferences
 - Polished, restrained dark design with distinctive typography, subtle movement, purposeful icons, and occasional playful feedback. Avoid filler, stock imagery, generic forms, and excessive explanatory copy. Support narrow and wide screens without assuming a specific model.
@@ -19,7 +19,7 @@ The requested AI description and label photo review, general online recipe and r
 Static application in dist, no runtime build. Local browser storage uses the ratio key. Keep existing log and saved arrays compatible. Menu snapshots come from build_menus.py and dist/menus.js. Open Food Facts is optional packaged-food search. Recheck seasonal and regional changes. See REVIEW.md for prior audit. Install dev dependencies and run npm test with jsdom 26 available. Verify the UI separately on iPhone including keyboard, bottom safe area, decimal input, scrolling, long names, and date fields.
 
 ## December 2026 update
-The GitHub mirror is AravManchanda15/ratio on main. Keep it private. The Git remote called origin in the hosted workspace is the separate Sites repository. Push tested changes to both and verify the Sites deployment. Never commit actual diary data.
+The GitHub mirror is AravManchanda15/ratio on main. The repo is public. Check for secrets and personal data before every push. The Git remote called origin in the hosted workspace is the separate Sites repository. Push tested changes to GitHub and verify Vercel. Keep the previous Sites deployment available for data migration. Never commit actual diary data.
 
 - Manrope headings, DM Sans body, grouped meal icons, week navigation, dials, fixed sheet header and footer. Portion adjustment is independent of ingredient customization. Keep secondary edits collapsed for existing foods.
 - Sweetgreen supports extra portions by tap or phrases like “Crispy Rice Bowl double chicken”. Its default is blackened chicken. The 640 kcal, 28 g base plus the estimated extra yields 790 kcal, 48 g protein. Keep base and extra snapshots separate. FatSecret ingredient estimates and location limits are documented in dist/proteins.js.
@@ -87,3 +87,18 @@ The search branch is merged (its amount parser plus this branch's unit-keeps-amo
 - **First run** (`welcome.js`): three steps (what CTP is, goal presets that save via `setGoals(...,'0000-01-01')`, first log). It's shown only when there's no `ratio` key, storage works, and `ratio.onboarded` is unset. Opening it sets that key, so it shows once. The test harness sets `ratio.onboarded` unless `diary(t,{onboard:true})`.
 - **Trends**: weekday labels (7 days), a dashed goal line, hollow bars for unlogged days, hatched bars for incomplete ones (today, or fewer than 2 meals; these are left out of averages), KPIs (protein goal hit, streak, days logged), and a 90th-percentile scale cap.
 - **Polish**: tokens at the end of `ratio.css` (spacing 4–32, type 12–28, radius 12/16/24). CTP spans get a `.tone good|ok|high` class with a ● ▲ ■ shape and a title. The toast shows a timer bar and pauses on hover and focus. Icon buttons are named. Reduced motion stops the shimmer and the timer animation. The storage shape is unchanged (no new fields in `ratio`).
+## Public access and reminders
+The user wants access outside ChatGPT. GitHub confirmed public visibility for AravManchanda15/ratio but denied Pages administration (403). The existing public URL https://ratio-diary-39152.hazycucumber128.chatgpt.site/ serves Ratio directly without authentication. Retaining the origin preserves local data in the same browser profile. Do not publish personal diaries or measurements. Keep other contributors’ branches intact.
+
+Settings → Notifications or /#notifications offers opt-in local reminders for meals, daily review and Franchise. Choose times and weekdays. Banners show within 30 minutes while the app is visible and skip logged meals. Calendar export creates recurring local-time events with display alarms. Users import and manage those separately, including removing older schedules. No Web Push backend, automatic sync, or delivery guarantee. Verify Calendar import and notifications on a real iPhone.
+
+## Vercel setup
+Use the original GitHub repository AravManchanda15/ratio and its main branch for production. Vercel project aravmanchanda15/ratioapp is connected to AravManchanda15/ratio, with the Other preset at the repository root. Leave the separate empty ratioapp repository alone. vercel.json publishes the checked-in dist directory without a build or API keys. Verify production at https://ratioapp-lemon.vercel.app after pushes to main. Prefer feature branches for previews. Never place personal data in the repo or preview links.
+
+### Moving between origins
+Settings → Data & export → Transfer Ratio or /#transfer offers a local AES-GCM backup of the diary and Franchise storage. Download the .ratio file and keep the separate 32-character code private. Restore only your own file at the new origin before logging there. Confirm after review. Restore refuses to overwrite logs, saved foods or Franchise state. This is a snapshot, not sync. Keep the original site available during migration.
+
+## Lunch reminders
+The user wants increasing frequency, a stop after logging, and no paid subscription. Use Settings → Notifications → Lunch follow-ups for five slots at +0, 40, 65, 85 and 100 minutes from the chosen start. Logging Lunch at any time or a newly added item after the start locally stops follow-ups. Standard Calendar alerts remain independent. Apple Web Push requires iOS 16.4+, Home Screen installation and an explicit permission tap. Log from the same installed app. Browser data may differ from standalone app data.
+
+Production push requires PUSH_PUBLIC and PUSH_PRIVATE (a VAPID pair), a private production BLOB_READ_WRITE_TOKEN and the ratio-lunch Vercel Queue. Only device subscription, schedule, time zone and completion date are needed, not meals. On each scheduled delivery the worker checks current state and queues the next slot. See /api/lunch for readiness. Do not claim delivery until a device confirms it. Never commit credentials or Xiaomi tokens. Preserve CLI sign-in when available at the user's request.

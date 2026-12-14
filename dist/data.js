@@ -307,6 +307,7 @@ function save(){
     lastRead=next
     dirty=false
     sizeCheck(next)
+    lunchAlerts.sync()
     return true
   }catch(e){
     dirty=true

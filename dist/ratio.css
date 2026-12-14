@@ -480,3 +480,11 @@ main .setting:first-of-type{border-radius:16px 16px 0 0}
 main .setting:last-of-type{border-radius:0 0 16px 16px;border-bottom-width:1px}
 main .setting summary{min-height:52px;font-size:15px}
 @media(max-width:389px){.impact>span small+*~small,.impact>span>small:last-child:not(:first-child){display:none}.impact{font-size:13px}}
+.notifyRow{display:grid;grid-template-columns:minmax(0,1fr) 115px;align-items:center;gap:10px;margin:8px 0}
+.notifyRow input{margin:0;padding:5px;min-inline-size:0}
+.notifyRow .switch{gap:5px;text-align:left;font-size:14px}
+.notifyDays{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.notifyDays button{padding:0;font-size:13px}
+.notifyDays [aria-pressed=true]{background:#95f5ca20;color:var(--a)}
+#notifyStatus{color:var(--a)}
+#reminder{position:sticky;top:env(safe-area-inset-top);background:#20302d;display:flex;align-items:center;justify-content:space-between;padding:2px 6px 2px 12px;border:1px solid var(--line);border-radius:16px;z-index:3}

@@ -35,6 +35,8 @@ function render(){
   $('nav .active')?.setAttribute('aria-current','page')
   if($('#period'))$('#period').setAttribute('aria-label','Trend period')
   document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('primary'))))
+  if(page===3)lunchAlerts.setup()
+  remind()
 }
 function shiftDate(d,n){
   const x=new Date(d+'T12:00:00')
@@ -152,12 +154,13 @@ function settings(){
   return '<h1>You</h1>'+section('target','Goals & CTP','<form id="goalForm" data-enter=".applyGoals" onsubmit="return false"><div class="grid">'+
     ['goal','cal','low','high'].map((k,i)=>F(k,['Protein goal (g)','Calorie goal','Green through','Yellow through'][i],S[k],'number',i===1?'placeholder="Optional"':'required')).join('')+
     '</div><p id="warning">CTP above the yellow cutoff appears in red. Changes apply from today; earlier days keep their goals.</p>'+B('Apply goals',"ready('goalForm')&&goals()",'primary wide applyGoals')+'</form>')+
+    section('clock','Push notifications',reminderSettings())+
     section('search','Food search',toggle('directOnly','Hide related foods')+'<p>By default, see similar dishes from other restaurants and USDA foods alongside direct matches.</p><label>Restaurant sort order<select id="menuOrder" onchange="S.menuOrder=this.selectedIndex;sortBy=S.menuOrder;save()">'+sorts.map((name,i)=>'<option '+(i===(S.menuOrder||0)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>')+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+'<button role="switch" aria-checked="'+(S.lateNight!==false)+'" class="switch" onclick="S.lateNight=S.lateNight===false;this.setAttribute(&quot;aria-checked&quot;,S.lateNight);save()">Food before 3 am counts for the day before<i></i></button>'+
       B('Manage saved foods','targetMeal=null;library()','wide')+B('Day type for '+friendly(day),'dayTypes()','wide'))+
     section('color','Appearance',toggle('motion','Motion')+toggle('quietWins','Skip celebrations')+toggle('bars','Progress dials')+
       '<p>Accent</p><div class="swatches">'+['#95f5ca','#c4fa65','#94cfff','#b6a5ff','#eeeeee'].map((c,i)=>'<button aria-pressed="'+(S.accent===c)+'" aria-label="'+['Mint','Lime','Sky','Iris','Pearl'][i]+'" style="--swatch:'+c+'" onclick="clearTimeout(timer);document.querySelector(&quot;aside&quot;).textContent=&quot;&quot;;S.accent=&quot;'+c+'&quot;;document.body.style.setProperty(&quot;--a&quot;,S.accent);document.querySelectorAll(&quot;.swatches button&quot;).forEach(b=>b.setAttribute(&quot;aria-pressed&quot;,String(b===this)));save()"></button>').join('')+'</div>')+
-    section('data','Backup & export','<p>Your diary stays in this browser only. Clearing site data removes it, so back up now and then.'+(S.backedUp?' Last backup '+friendly(S.backedUp)+'.':'')+'</p>'+B(icon('data')+'Back up everything','backup()','wide')+B('Restore a backup','restore()','wide')+B('Export CSV for spreadsheets','csv()','wide'))+
+    section('data','Backup & export','<p>Your diary stays in this browser only. Clearing site data removes it, so back up now and then.'+(S.backedUp?' Last backup '+friendly(S.backedUp)+'.':'')+'</p>'+B(icon('data')+'Back up everything','backup()','wide')+B('Transfer Ratio','migration.open()','wide')+B('Restore a backup','restore()','wide')+B('Export CSV for spreadsheets','csv()','wide'))+
     section('info','About Ratio','<p>CTP is calories divided by protein in grams. Lower is better. Unknown carbs or fat leave totals blank.</p><p>Menus are US snapshots. Archive foods and extra protein portions are estimates. No automatic device sync, AI, label scans or live recipe lookup.</p>')
 }
 const driveFiles=['bank.js','perks.js','fixtures.js','franchise.js','drive.js']
@@ -196,6 +199,24 @@ document.addEventListener('keydown',e=>{
   else if(page===0&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();shiftDay(e.key==='ArrowLeft'?-1:1)}
 })
 upgrade()
+if(location.hash==='#notifications')page=3
 render()
+if(location.hash==='#notifications'){
+ const panel=$('#reminderSettings').closest('details')
+ panel.open=true
+ panel.scrollIntoView?.()
+ history.replaceState(null,'',location.pathname+location.search)
+}
 startSetup()
-if(!D.open)startWelcome()
+
+if(location.hash==='#transfer'){history.replaceState(null,'',location.pathname);migration.open()}
+
+function logLunch(){
+ if(D.open)return
+ day=date()
+ go(0);add(1)
+}
+if(location.hash==='#lunch'){history.replaceState(null,'',location.pathname);logLunch()}
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='lunch')logLunch()})
+lunchAlerts.sync()
+if(!D.open&&page===0)startWelcome()

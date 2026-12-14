@@ -33,3 +33,11 @@ The jsdom tests exercise search, portion changes, custom orders, saved foods, an
 ## Scope and privacy
 
 The app includes manual and calorie-only logging, saved foods and meals, a food checker, trends, and CSV export. Diary data lives in browser storage for the current origin. Clearing site data removes it. The optional packaged-food lookup sends the search query to Open Food Facts. Restaurant customization supports specific menu items and recognized modifiers. Cloud sync, AI meal and photo analysis, and live recipe search are unavailable.
+
+## Vercel
+
+[Open Ratio](https://ratioapp-lemon.vercel.app/) · [Vercel project](https://vercel.com/aravmanchanda15/ratioapp)
+
+The production branch is main. Vercel serves dist directly. Use other branches for previews.
+
+Browser storage is separate for each origin. Use Settings → Data & export → Transfer Ratio to move your own encrypted backup to a new site. Keep the file and transfer code private. Only restore files you made yourself.
