@@ -479,3 +479,4 @@ main .setting{margin:0;border-radius:0;border-bottom-width:0;padding:0 16px}
 main .setting:first-of-type{border-radius:16px 16px 0 0}
 main .setting:last-of-type{border-radius:0 0 16px 16px;border-bottom-width:1px}
 main .setting summary{min-height:52px;font-size:15px}
+@media(max-width:389px){.impact>span small+*~small,.impact>span>small:last-child:not(:first-child){display:none}.impact{font-size:13px}}
