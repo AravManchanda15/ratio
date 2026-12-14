@@ -337,12 +337,14 @@ function save(){
   try{
     const current=localStorage.getItem(STORE)
     if(current!==lastRead){if(!absorb(current)){dirty=true;return false}prepare()}
+    if(typeof diaryCloud!=='undefined')diaryCloud.identify()
     const next=JSON.stringify(S)
     localStorage.setItem(STORE,next)
     lastRead=next
     dirty=false
     sizeCheck(next)
     lunchAlerts.sync()
+    if(typeof diaryCloud!=='undefined')diaryCloud.queue()
     return true
   }catch(e){
     dirty=true

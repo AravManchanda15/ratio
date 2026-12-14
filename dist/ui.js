@@ -159,6 +159,7 @@ function settings(){
     '</div><p id="warning">CTP above the yellow cutoff appears in red. Changes apply from today; earlier days keep their goals.</p>'+B('Apply goals',"ready('goalForm')&&goals()",'primary wide applyGoals')+'</form>')+
     section('clock','Push notifications',reminderSettings())+
     section('watch','Watch activity',watchSettings())+
+    section('data','Cloud diary',diaryCloud.settings())+
     section('search','Food search',toggle('directOnly','Hide related foods')+'<p>By default, see similar dishes from other restaurants and USDA foods alongside direct matches.</p><label>Restaurant sort order<select id="menuOrder" onchange="S.menuOrder=this.selectedIndex;sortBy=S.menuOrder;save()">'+sorts.map((name,i)=>'<option '+(i===(S.menuOrder||0)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>')+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+'<button role="switch" aria-checked="'+(S.lateNight!==false)+'" class="switch" onclick="S.lateNight=S.lateNight===false;this.setAttribute(&quot;aria-checked&quot;,S.lateNight);save()">Food before 3 am counts for the day before<i></i></button>'+
       B('Manage saved foods','targetMeal=null;library()','wide'))+
@@ -232,3 +233,4 @@ lunchAlerts.sync()
 if(location.hash==='#watch'){history.replaceState(null,'',location.pathname);watchImport()}
 
 if(!D.open&&page===0)startWelcome()
+diaryCloud.start()

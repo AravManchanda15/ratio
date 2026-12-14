@@ -545,6 +545,11 @@ main .setting summary{min-height:52px;font-size:15px}
 .chatDish button{margin-top:10px}
 .chatDish button[aria-pressed=true]{color:var(--a);background:#95f5ca14}
 #chatTotal{font-variant-numeric:tabular-nums}
+#cloudIssue{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(92vw,420px);z-index:40;background:#523e24;color:#fff1d5;box-shadow:0 4px 18px #0005;font-size:14px}
+#cloudIssue[hidden]{display:none}
+#cloudPanel [data-cloud-status]{color:var(--a);font-weight:650}
+#cloudPanel p{line-height:1.5;overflow-wrap:anywhere}
+#cloudPanel button{margin:5px 0}
 
 /* Ingredient edits sit above the intact dish draft. */
 #dishBuilder{margin:10px 0 14px}
