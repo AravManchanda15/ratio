@@ -43,11 +43,11 @@ const lunchAlerts=(()=>{
    select('stopMode','Stop lunch reminders after',{any:'Lunch or any log after start',strict:'Only a Lunch entry'},a.strict?'strict':'any')+
    select('tone','Lock screen text',{rising:'Increasing urgency at lunch',gentle:'Gentle reminders',private:'Private · hide details'},a.tone)+
    '<button type="button" class="switch" role="switch" id="pauseDay" aria-checked="'+(a.pause===date())+'">Pause all today<i></i></button>'+
-   '<h3>Background delivery</h3><p>Applies to every enabled row above. Schedule follows '+esc(Intl.DateTimeFormat().resolvedOptions().timeZone||'device time')+'.</p>'+
+   '<h3>Background delivery</h3><p>Applies to every enabled row above. If none are on, enabling push starts five lunch reminders at the selected lunch time. Schedule follows '+esc(Intl.DateTimeFormat().resolvedOptions().timeZone||'device time')+'.</p>'+
    '<button type="button" class="wide" id="testPush" '+(enabled()?'':'hidden')+'>Send a test alert</button>'+
    '<button type="button" class="wide" id="pushLunch">'+(enabled()?'Turn off push':'Enable push')+'</button>'+
    '<p id="pushStatus" role="status">On iPhone, add this page to your Home Screen from Safari, then open it there to enable push. Requires iOS 16.4 or newer. Use that same app to log meals.</p>'+
-   '<small>Push saves a device subscription, time zone, schedule and completion date on Vercel. No food or macro values are sent.</small>'
+   '<small>Push saves a device subscription, time zone, schedule and daily completion flags on Vercel. No food or macro values are sent.</small>'
  }
  function status(t){const node=$('#pushStatus');if(node)node.textContent=t}
  function setup(){
@@ -105,6 +105,7 @@ const lunchAlerts=(()=>{
          button.setAttribute('aria-checked','true');display()
        }
        if(!saveReminders())return
+       $('#pushLunch').disabled=true
        status('Connecting push…')
        const registration=await navigator.serviceWorker.register('/sw.js')
        await navigator.serviceWorker.ready
@@ -117,7 +118,7 @@ const lunchAlerts=(()=>{
        await connect(sub,token)
        btn.textContent='Turn off push'
      }catch{status('Could not change push. Check your connection and Home Screen permissions. In-app reminders work independently.')}
-     finally{btn.disabled=false}
+     finally{btn.disabled=false;if($('#pushLunch'))$('#pushLunch').disabled=false}
    }
  }
  function config(){
