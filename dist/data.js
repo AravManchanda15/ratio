@@ -52,10 +52,12 @@ function save(){
   if(blocked)return false
   try{
     if(localStorage.getItem('ratio')!==lastRead){changedElsewhere();return false}
+    if(typeof diaryCloud!=='undefined')diaryCloud.identify()
     const next=JSON.stringify(S)
     localStorage.setItem('ratio',next)
     lastRead=next
     lunchAlerts.sync()
+    if(typeof diaryCloud!=='undefined')diaryCloud.queue()
     return true
   }catch{
     storageWarning('Storage unavailable. Export before leaving.')

@@ -255,3 +255,8 @@ dialog textarea{width:100%;padding:12px;border:1px solid var(--line);border-radi
 #reminderSettings select{display:block;width:100%;min-height:46px;margin-top:7px}
 #lunchTimes{color:var(--a);font-variant-numeric:tabular-nums;line-height:1.7}
 #testPush[hidden]{display:none}
+#cloudIssue{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(92vw,420px);z-index:40;background:#523e24;color:#fff1d5;box-shadow:0 4px 18px #0005;font-size:14px}
+#cloudIssue[hidden]{display:none}
+#cloudPanel [data-cloud-status]{color:var(--a);font-weight:650}
+#cloudPanel p{line-height:1.5;overflow-wrap:anywhere}
+#cloudPanel button{margin:5px 0}

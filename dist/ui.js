@@ -121,12 +121,13 @@ function settings(){
     section('calendar','Day targets', '<p>Choose a target for '+friendly(day)+'. Change day types from your diary.</p>'+B('Cut · burn and deficit','planEditor(1)','wide')+B('Protein Pack · protein target','planEditor(2)','wide'))+
     section('clock','Push notifications',reminderSettings())+
     section('watch','Watch activity',watchSettings())+
+    section('data','Cloud diary',diaryCloud.settings())+
     section('search','Food search',toggle('directOnly','Hide related foods')+'<p>By default, see similar dishes from other restaurants and USDA foods alongside direct matches.</p><label>Restaurant sort order<select id="menuOrder" onchange="S.menuOrder=this.selectedIndex;sortBy=S.menuOrder;save()">'+sorts.map((name,i)=>'<option '+(i===(S.menuOrder||0)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>')+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+
       B('Manage saved foods','targetMeal=null;library()','wide')+B('Edit past days','go(2)','wide'))+
     section('color','Appearance',toggle('motion','Motion')+toggle('quietWins','Skip celebrations')+toggle('bars','Progress dials')+
       '<p>Accent</p><div class="swatches">'+['#95f5ca','#c4fa65','#94cfff','#b6a5ff','#eeeeee'].map((c,i)=>'<button aria-label="'+['Mint','Lime','Sky','Iris','Pearl'][i]+'" style="--swatch:'+c+'" onclick="clearTimeout(timer);document.querySelector(&quot;aside&quot;).textContent=&quot;&quot;;S.accent=&quot;'+c+'&quot;;document.body.style.setProperty(&quot;--a&quot;,S.accent);save()"></button>').join('')+'</div>')+
-    section('data','Data & export','<p>Your diary stays in this browser. Clearing site data removes it. CSV includes your logged entries.</p>'+B(icon('copy')+'Transfer Ratio','migration.open()','wide')+B(icon('data')+'Export CSV','csv()','wide'))+
+    section('data','Data & export','<p>Your local diary stays in this browser. Cloud diary is optional. Clearing site data removes it. CSV includes your logged entries.</p>'+B(icon('copy')+'Transfer Ratio','migration.open()','wide')+B(icon('data')+'Export CSV','csv()','wide'))+
     section('target','The Drive','<button onclick="go(4)">Play NFL trivia</button><p>Practice, play a Regular drive or start a Franchise season.</p>')+
     section('info','About Ratio','<p>CTP is calories divided by protein in grams. Lower is better. Unknown carbs or fat leave totals blank.</p><p>Menus are US snapshots. Archive foods and extra protein portions are estimates. No automatic device sync, AI, label scans or live recipe lookup.</p>')
 }
@@ -184,3 +185,5 @@ navigator.serviceWorker?.addEventListener('message',e=>notificationRoute(e.data)
 lunchAlerts.sync()
 
 if(location.hash==='#watch'){history.replaceState(null,'',location.pathname);watchImport()}
+
+diaryCloud.start()
