@@ -14,7 +14,12 @@ function fixture(){
     async get(path,opts){
       assert.equal(opts.access,'private')
       assert.equal(opts.useCache,false)
-      return rev?{stream:data,blob:{etag:String(rev)},statusCode:200}:null
+      // Download ETag differs from the storage ETag, as in production.
+      return rev?{stream:data,blob:{etag:'W/"'+rev+'"'},statusCode:200}:null
+    },
+    async head(path){
+      if(!rev)throw new Error('Vercel Blob: The requested blob does not exist')
+      return {pathname:path,etag:String(rev)}
     },
     async put(path,raw,opts){
       assert.equal(opts.access,'private')
@@ -52,7 +57,7 @@ test('Private diary fails closed on missing configuration, foreign origins, and 
   assert.equal((await call('PUT',owner,{version:0,log:[]},{'content-type':'text/plain'})).status,415)
   assert.equal((await call('DELETE',owner)).status,405)
   assert.deepEqual(await call('GET',owner),{status:200,body:{version:0,log:[]}})
-  blob.get=async()=>{throw Error(owner)}
+  blob.get=blob.head=async()=>{throw Error(owner)}
   assert.equal((await call('GET',owner)).status,503)
   env.RATIO_OWNER_KEY=''
   assert.equal((await call('GET',owner)).status,503)

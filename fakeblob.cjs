@@ -1,17 +1,25 @@
 // In-memory stand-in for @vercel/blob used by the server tests. Supports the
 // private get/put with ifMatch / allowOverwrite semantics the endpoints rely on.
 class BlobPreconditionFailedError extends Error {}
+class BlobNotFoundError extends Error {}
 function fakeBlob(){
   const files=new Map()
   let rev=0
   return {
     files,
     BlobPreconditionFailedError,
+    BlobNotFoundError,
     async get(path,opts){
       if(opts?.access!=='private')throw Error('private access required')
       const f=files.get(path)
       if(!f)return null
-      return {stream:new Blob([f.data]).stream(),blob:{etag:f.etag},statusCode:200}
+      // Like the real store: the download ETag differs from the storage ETag put() checks.
+      return {stream:new Blob([f.data]).stream(),blob:{etag:'W/'+f.etag+'-dl'},statusCode:200}
+    },
+    async head(path){
+      const f=files.get(path)
+      if(!f)throw new BlobNotFoundError()
+      return {pathname:path,etag:f.etag}
     },
     async put(path,data,opts){
       if(opts?.access!=='private')throw Error('private access required')
