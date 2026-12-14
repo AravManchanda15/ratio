@@ -169,13 +169,18 @@ startSetup()
 
 if(location.hash==='#transfer'){history.replaceState(null,'',location.pathname);migration.open()}
 
-function logLunch(){
- if(D.open)return
+function notificationRoute(route){
+ const i=['breakfast','lunch','dinner','snacks','diary','franchise'].indexOf(route)
+ if(i<0||D.open)return
  day=date()
- go(0);add(1)
+ if(i===5){go(4);if(typeof Franchise!=='undefined')Franchise.open();return}
+ go(0);if(i<4)add(i)
 }
-if(location.hash==='#lunch'){history.replaceState(null,'',location.pathname);logLunch()}
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='lunch')logLunch()})
+if(/^#(breakfast|lunch|dinner|snacks|diary)$/.test(location.hash)){
+ const route=location.hash.slice(1)
+ history.replaceState(null,'',location.pathname);notificationRoute(route)
+}
+navigator.serviceWorker?.addEventListener('message',e=>notificationRoute(e.data))
 lunchAlerts.sync()
 
 if(location.hash==='#watch'){history.replaceState(null,'',location.pathname);watchImport()}

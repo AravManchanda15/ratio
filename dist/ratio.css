@@ -251,3 +251,7 @@ dialog textarea{width:100%;padding:12px;border:1px solid var(--line);border-radi
 .watchCard summary{color:var(--a);font-size:14px}
 #watchSource{width:100%;margin-top:6px}
 #watchConfirm:disabled,#pushLunch:disabled{opacity:.55}
+#reminderSettings label{display:block;margin:16px 0;font-size:14px}
+#reminderSettings select{display:block;width:100%;min-height:46px;margin-top:7px}
+#lunchTimes{color:var(--a);font-variant-numeric:tabular-nums;line-height:1.7}
+#testPush[hidden]{display:none}
