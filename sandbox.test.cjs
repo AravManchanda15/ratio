@@ -16,19 +16,19 @@ test('logging, goals and Cut never rely on native form submission', t => {
     beforeParse(w) { w.HTMLFormElement.prototype.requestSubmit = () => { throw Error('native submit') } }
   })
   w.document.addEventListener('submit', () => { throw Error('native submit event') })
-  click('nav .fab'); click('.action')
+  click('nav .fab'); click('[data-tab=quick]'); click('.action.manual')
   assert.equal(all('dialog button[type=submit], dialog footer button:not([type=button])').length, 0)
   set('#n', 'Eggs'); set('#c', '155'); set('#p', '13')
   el('#p').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   assert.equal(data().log[0].n, 'Eggs')
-  click('[aria-pressed][onclick="selectMode(1)"]')
+  click('.dayChip'); click('[aria-pressed][onclick="selectMode(1)"]')
   set('#burn', 2400); set('#gap', 500); click('#applyPlan')
   assert.equal(data().plans[w.eval('day')].burn, 2400)
 })
 
 test('servings above 50 need a second tap; zero is rejected', t => {
   const { el, click, set, submit, data } = diary(t)
-  click('nav .fab'); click('.action')
+  click('nav .fab'); click('[data-tab=quick]'); click('.action.manual')
   set('#n', 'Soda'); set('#c', 140); set('#p', 0); set('#s', 0)
   submit()
   assert.match(el('#s').validationMessage, /greater than zero/)

@@ -155,7 +155,7 @@ test('engine: defense reads, stops and full games always finish',()=>{
 test('app: lobby, a played drive, tab retention, locker room and daily share',async()=>{
  const html=read('index.html').replace(/<script src="(\w+.js)"><\/script>/g,(_,f)=>'<script>'+read(f)+'</script>')
  const w=new JSDOM(html,{runScripts:'dangerously',url:'https://example.org',beforeParse(w){w.scrollTo=()=>{}}}).window
- const clickTab=i=>w.document.querySelectorAll('nav button')[i].click()
+ const clickTab=i=>w.document.querySelector('nav [data-page="'+i+'"]').click()
  clickTab(4)
  assert.equal(w.document.querySelector('nav [aria-current]').textContent,'Drive')
  for(const f of ['bank.js','perks.js','fixtures.js','franchise.js',...GAME,'drive.js']){const el=w.document.createElement('script');el.textContent=read(f).replace(/^const bank=/,'var bank=');w.document.head.append(el)}

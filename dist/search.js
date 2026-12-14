@@ -199,12 +199,6 @@ function sourceLine(x){
   return '<p class="source"><a target="_blank" rel="noopener noreferrer" href="'+esc(x.src)+'">'+name+'</a>'+
     (x.category&&!x.archive?' · '+esc(x.category):'')+(x.p==null?' · Enter protein from the label.':'')+'</p>'
 }
-function search(){
-  return targetDate()+'<h1>Find food</h1>'+(targetMeal?'<div class="destination">Adding to '+pick('via',meals,targetMeal,'targetMeal=this.value')+'</div>':'')+' <form class="lookup" data-enter="" onsubmit="return false">'+
-    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>'+
-    '<input type="search" enterkeyhint="search" placeholder="Food, restaurant or custom order" aria-label="Restaurant, dish or food" id="query" value="'+esc(query)+'" oninput="newQuery()" autocomplete="off"></form>'+
-    '<div id="results"></div><div id="packaged"></div>'
-}
 function newQuery(){
   foodFilter='';foodLimit=10;query=V('query');category='';limit=30;sortBy=S.menuOrder||0
   find()
@@ -212,7 +206,7 @@ function newQuery(){
 function brandSearch(i){
   $('#query').value=brands[i]||''
   newQuery()
-  scrollTo(0,0)
+  $('.sheetBody')&&($('.sheetBody').scrollTop=0)
 }
 function menuRow(x){
   const {terms,...food}=x
@@ -222,16 +216,19 @@ function menuRow(x){
     '<span class="score">'+(x.p==null?'—':ctp(x.c,x.p))+(x.p?'<small>CTP</small>':'')+'</span>','choose('+id+')','menuRow')
 }
 function find(){
-  if($('#via'))$('#via').setAttribute('aria-label','Meal')
   const out=$('#results'), needle=keywords(query)
+  if(!out)return
   pool=[]
   $('#packaged').innerHTML=''
   const saved=S.saved.filter(x=>!query||matches(keywords(x.n),needle))
   const common=foods.filter(x=>!query||matches(keywords(x.n),needle))
-  const savedHTML=saved.length?'<h3>Saved</h3>'+saved.map(x=>row({...x})).join(''):''
-  const commonHTML=common.length?'<h3>Common foods</h3>'+common.map(x=>row({...x})).join(''):''
+  const savedHTML=saved.length?'<h3>Saved</h3><div class="list">'+saved.map(x=>row({...x},true)).join('')+'</div>':''
+  const commonHTML=common.length?'<h3>Common foods</h3><div class="list">'+common.map(x=>row({...x},true)).join('')+'</div>':''
+  const tabs=$('.tabs')
+  if(tabs)tabs.hidden=!!query
+  $('#loadbar')?.classList.toggle('on',false)
   if(!query){
-    out.innerHTML='<div class="example">'+B(icon('bolt',15)+'Try “Crispy Rice Bowl double chicken”','tryExtra()','textButton')+'</div><h3>Restaurant menus</h3><small>'+menuSummary()+' · 87,070 USDA foods</small><div class="rail">'+brands.map((b,i)=>B(esc(b)+'<small>'+ (menus[b].archive?'Estimate · Archive':menus[b].rows.length+' items · Official')+'</small>','brandSearch('+i+')','brand')).join('')+'</div>'+savedHTML+commonHTML
+    out.innerHTML=tabContent()
     return
   }
   const result=menuSearch(query), {all,priority,corrections}=result, hits=matchMenu(query,category,sortBy,all)

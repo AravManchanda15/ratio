@@ -60,7 +60,7 @@ function diary(t, opts = {}) {
 }
 const today = w => w.eval('date()')
 const manual = ({ click, set, submit }, n, c, p, s = 1) => {
-  click('nav .fab'); click('.action')
+  click('nav .fab'); click('[data-tab=quick]'); click('.action.manual')
   set('#n', n); set('#c', c); set('#p', p); set('#s', s)
   submit()
 }
@@ -105,7 +105,7 @@ test('QA-3 another tab writing does not permanently block this tab when it has n
 test('QA-4 an add sheet left open across midnight shows the date it will log to, and the entry stays visible', t => {
   const late = new Date(2026, 11, 13, 23, 59).getTime()
   const { w, el, click, set, submit, data, setNow } = diary(t, { now: late })
-  click('nav .fab'); click('.action')
+  click('nav .fab'); click('[data-tab=quick]'); click('.action.manual')
   setNow(late + 120000) // 00:01 next day; e.g. iPhone app resumed next morning
   w.dispatchEvent(new w.Event('focus'))
   const field = el('#d').value, label = el('.dateControl span').textContent

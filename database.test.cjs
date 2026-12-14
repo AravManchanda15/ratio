@@ -25,6 +25,7 @@ test('USDA index, unit conversion and edited snapshots',async t=>{
  const set=(s,value,type='input')=>{$(s).value=value;$(s).dispatchEvent(new w.Event(type,{bubbles:true}))}
  w.go(1)
  const q=async text=>{
+   if(!$('#query')||!$('dialog').open)w.go(1)
    set('#query',text)
    for(let i=0;i<100;i++){
      await sleep(50)
@@ -34,7 +35,8 @@ test('USDA index, unit conversion and edited snapshots',async t=>{
  }
  await q('Pulled pork breakfast burrito')
  assert.match($('#foodsFound').textContent,/Estimate from ingredients/)
- $('#foodsFound button:nth-of-type(2)').click()
+ const byText=t=>[...w.document.querySelectorAll('#foodsFound button')].find(b=>b.textContent.includes(t))
+ byText('ChatGPT').click()
  set('#reply','{}'); $('dialog footer button').click()
  assert.match($('#issue').textContent,/JSON/)
  set('#reply',JSON.stringify({calories:750,protein:42,assumptions:'2 eggs'}))
@@ -43,7 +45,9 @@ test('USDA index, unit conversion and edited snapshots',async t=>{
  assert.equal($('#h').value,'')
  assert.equal(w.eval('S.log.length'),0)
  $('dialog').close()
- $('#foodsFound .primary').click()
+ w.go(1)
+ await q('Pulled pork breakfast burrito')
+ byText('Estimate from ingredients').click()
  await sleep(40)
  assert.equal(w.document.querySelectorAll('.ingredient').length,4)
  console.log('Estimate', $('#estimateTotal').textContent)

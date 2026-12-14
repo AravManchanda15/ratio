@@ -60,13 +60,26 @@ function chooseDatabase(i){edit(dbResults[i])}
 function databaseHTML(){
   return '<div id="database"><div class="dbHead"><h3>Food database</h3><small id="foodCount"></small></div>'+
     '<div class="filters dbFilters">'+['All','Everyday','Branded'].map((t,i)=>B(t,'chooseFilter('+i+')',['','generic','brand'][i]===foodFilter?'primary':'')).join('')+
-    '</div><div id="foodsFound"><p>Searching USDA foods…</p></div></div>'
+    '</div><div id="foodsFound"><p class="sr">Searching USDA foods…</p>'+skeleton(4)+'</div></div>'
 }
 function chooseFilter(i){
   foodFilter=['','generic','brand'][i]; foodLimit=10
   document.querySelectorAll('.dbFilters button').forEach((el,j)=>{el.classList.toggle('primary',i===j);el.setAttribute('aria-pressed',String(i===j))})
   lookupFoods()
 }
+function startFoods(){
+  try{
+    foodWorker?.terminate()
+    const worker=foodWorker=new Worker('foodindex.js')
+    worker.onmessage=e=>showFoods(e.data)
+    worker.onerror=()=>{worker.terminate();foodWorker=null;foodQuery=foodIndex(showFoods);lookupFoods()}
+    foodQuery=m=>worker.postMessage(m)
+  }catch{foodQuery=foodIndex(showFoods)}
+}
+// Start loading the food files when the Log sheet opens, so results are warm by the
+// time the first word is typed.
+function warmFoods(){if(!foodQuery&&typeof fetch==='function')startFoods()}
+const skeleton=n=>'<div class="skeletons" aria-hidden="true">'+'<i></i>'.repeat(n)+'</div>'
 function lookupFoods(relatedLimit=10){
   const seq=++foodSeq
   clearTimeout(foodDelay)
@@ -74,15 +87,7 @@ function lookupFoods(relatedLimit=10){
   const q=foodAmount().text
   const job={seq,q,relatedLimit,relatedQuery:S.directOnly?'':menuSearch(q).relatedQuery,filter:foodFilter,limit:foodLimit}
   foodDelay=setTimeout(()=>{
-    if(!foodQuery){
-      try{
-        foodWorker?.terminate()
-        const worker=foodWorker=new Worker('foodindex.js')
-        worker.onmessage=e=>showFoods(e.data)
-        worker.onerror=()=>{worker.terminate();foodWorker=null;foodQuery=foodIndex(showFoods);lookupFoods()}
-        foodQuery=m=>worker.postMessage(m)
-      }catch{foodQuery=foodIndex(showFoods)}
-    }
+    if(!foodQuery)startFoods()
     foodQuery(job)
   },100)
 }
@@ -90,10 +95,11 @@ function showFoods({seq,total,rows,related=[],relatedTotal=0,ready,unavailable})
   if(seq!==foodSeq||!$('#database'))return
   const combined=rows.concat(related)
   dbResults=combined.map(usdaFood)
-  if(total&&ready===2&&!$('#estimateOption'))$('#database').insertAdjacentHTML('afterbegin','<div id="estimateOption">'+B(icon('meal')+'Estimate from ingredients','estimateMeal()','textButton')+B('Use ChatGPT','chatEstimate()','textButton')+'</div>')
+  if(total&&ready===2&&!$('#estimateOption'))$('#database').insertAdjacentHTML('beforeend','<div id="estimateOption"><small>Not quite it?</small>'+B(icon('meal')+'Estimate from ingredients','estimateMeal()','textButton')+B('Use ChatGPT','chatEstimate()','textButton')+'</div>')
   if(!total)$('#estimateOption')?.remove()
   $('#foodCount').textContent=total?total.toLocaleString()+' results':''
-  const status=ready<2?'<p>Loading more foods…</p>':unavailable.length?'<p>Some foods could not load.</p>'+B('Retry','foodQuery=null;lookupFoods()'):''
+  $('#loadbar')?.classList.toggle('on',ready<2)
+  const status=ready<2?'<p class="loadingNote">Loading more foods…</p>'+(total?'':skeleton(3)):unavailable.length?'<p>Some foods could not load.</p>'+B('Retry','foodQuery=null;lookupFoods()'):''
   const list=(from,to)=>'<div class="menuList">'+dbResults.slice(from,to).map((x,j)=>{
     const i=from+j
     return B('<span><strong>'+esc(combined[i][0])+'</strong><small>'+esc(x.maker||'USDA')+' · '+(x.s===1?'':x.s+' × ')+esc(x.u)+'</small>'+
@@ -105,5 +111,6 @@ function showFoods({seq,total,rows,related=[],relatedTotal=0,ready,unavailable})
   // Keep estimate controls first for unrecognized multi-ingredient recipes.
   const early=neighbors&&menuSearch(foodAmount().text).requestedBrand
   $('#foodsFound').innerHTML=(total?list(0,rows.length)+
-    (total>foodLimit?B('Show more foods','foodLimit+=20;lookupFoods('+Math.max(related.length,10)+')','wide'):''):ready===2?'<p>No direct USDA match.</p>'+(early?neighbors:'')+B(icon('meal')+'Estimate from ingredients','estimateMeal()','wide primary')+B('Estimate with ChatGPT','chatEstimate()','wide')+(early?'':neighbors)+B('Enter nutrition','edit({n:query})','wide'):'')+(!total&&ready===2?'':neighbors)+status
+    (total>foodLimit?B('Show more foods','foodLimit+=20;lookupFoods('+Math.max(related.length,10)+')','wide'):''):ready===2?'<div class="noMatch"><strong>Nothing for “'+esc(foodAmount().text)+'” in USDA foods</strong><p>Enter the numbers from a label or menu, or build it from ingredients.</p>'+
+    B(icon('manual',18)+'Enter nutrition','edit({n:query})','wide primary')+'<div class="links">'+B(icon('meal',16)+'Estimate from ingredients','estimateMeal()','textButton')+B('Ask ChatGPT','chatEstimate()','textButton')+'</div></div>'+neighbors:'')+(!total&&ready===2?'':neighbors)+status
 }

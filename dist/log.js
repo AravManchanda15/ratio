@@ -46,43 +46,165 @@ D.addEventListener('click',e=>{
   if(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right)D.close()
 })
 function mealTarget(){return targetMeal||meal()}
-function add(i){
-  targetMeal=meals[i]||$('#via')?.value||null
-  const action=(k,t,f)=>B(icon(k,23)+t,f,'action')
-  const recent=S.log.slice().reverse().filter((x,i,a)=>a.findIndex(y=>y.n===x.n&&y.s===x.s&&keys.every(k=>y[k]===x[k]))===i).slice(0,5)
-  sheet(targetMeal?'Add to '+targetMeal.toLowerCase():'Log food',
-    targetDate()+B(icon('search')+'Find a food or restaurant','startSearch()','lookupStart')+
-    '<div class="trio">'+action('manual','Manual','edit()')+action('bolt','Calories','quick()')+action('save','Saved','library()')+'</div>'+
-    (recent.length?'<h3>Recent</h3>'+recent.map(x=>row({...x,d:logDay(),m:mealTarget()})).join(''):''))
+// The Log sheet owns search. Its header names the destination ("Lunch · Today"),
+// which every one-tap ＋ and every food sheet opened from here uses.
+let logTab='recent',logOpen=false
+function add(i,tab){
+  if(i!==undefined)targetMeal=meals[i]||null
+  openLog(tab||(i===undefined?null:'recent'),true)
+}
+function destLabel(){return mealTarget()+' · '+friendly(logDay())}
+function destChip(){
+  return '<button type="button" class="destChip" aria-expanded="false" aria-controls="destPick" onclick="toggleDest()">'+icon(mealTarget(),17)+'<span>'+esc(destLabel())+'</span>'+icon('next',14)+'</button>'
+}
+function destPicker(){
+  const d=logDay(),days=[[date(-1),'Yesterday'],[date(),'Today']]
+  return '<div class="chips" role="group" aria-label="Meal">'+meals.map(m=>'<button type="button" data-meal="'+m+'" aria-pressed="'+(m===mealTarget())+'" onclick="setDest(this.dataset.meal)">'+icon(m,16)+m+'</button>').join('')+'</div>'+
+    '<div class="chips" role="group" aria-label="Day">'+days.map(([iso,name])=>'<button type="button" data-day="'+iso+'" aria-pressed="'+(iso===d)+'" onclick="setDest(null,this.dataset.day)">'+name+'</button>').join('')+
+    '<label class="dateChip'+(days.some(([iso])=>iso===d)?'':' on')+'">'+icon('calendar',16)+'<span>'+(days.some(([iso])=>iso===d)?'Other day':friendly(d))+'</span><input type="date" aria-label="Log to date" value="'+d+'" onchange="if(this.value)setDest(null,this.value)"></label></div>'
+}
+function toggleDest(force){
+  const el=$('#destPick'),btn=$('.destChip')
+  if(!el)return
+  const show=force??el.hidden
+  el.hidden=!show
+  btn?.setAttribute('aria-expanded',String(show))
+  if(show)el.innerHTML=destPicker()
+}
+function setDest(m,d){
+  if(m)targetMeal=m
+  if(d){targetDay=d===logDay()&&!targetDay?null:d;if(d!==date(-1)||day!==date())lateSkip=null}
+  if(d&&d===date()&&lateNight())lateSkip=date()
+  const chip=$('.destChip')
+  if(chip)chip.outerHTML=destChip()
+  $('.destChip')?.setAttribute('aria-expanded','true')
+  $('#destPick').innerHTML=destPicker()
+  $('#logDate').innerHTML=targetDate()
+  if(!query)find()
+}
+function openLog(tab,carry=false){
+  if(tab)logTab=tab
+  if(!carry){query='';category='';limit=30;sortBy=0}
+  logOpen=true
+  sheet('Log to',targetDateHTML()+'<div id="destPick" class="destPick" hidden></div>'+
+    '<form class="lookup" data-enter="" onsubmit="return false">'+icon('search',20)+
+    '<input type="search" enterkeyhint="search" placeholder="Search foods and restaurants" aria-label="Restaurant, dish or food" id="query" value="'+esc(query)+'" oninput="newQuery()" autocomplete="off">'+
+    B(icon('close',16),'clearQuery()','clearQuery" aria-label="Clear search')+'</form><div id="loadbar" aria-hidden="true"></div>'+
+    '<div class="tabs" role="tablist" aria-label="Log from">'+[['recent','Recent'],['saved','Saved'],['meals','Meals'],['quick','Quick add']].map(([k,t])=>
+      '<button type="button" role="tab" data-tab="'+k+'" aria-selected="'+(k===logTab)+'" onclick="showTab(this.dataset.tab)">'+t+'</button>').join('')+'</div>'+
+    '<div id="results"></div><div id="packaged"></div>','',destChip())
+  D.classList.add('logSheet')
+  D.addEventListener('close',()=>{logOpen=false;D.classList.remove('logSheet')},{once:true})
+  find()
+  warmFoods()
+  // A phone keyboard would cover the tabs, so only desktop focuses the search field.
+  if(window.matchMedia?.('(pointer:fine)').matches&&!logTab.match(/quick/))$('#query').focus({preventScroll:true})
+}
+function targetDateHTML(){return '<div id="logDate">'+targetDate()+'</div>'}
+function clearQuery(){$('#query').value='';newQuery();$('#query').focus()}
+function showTab(k){
+  logTab=k
+  D.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===k)))
+  if(query){$('#query').value='';query=''}
+  find()
+  $('.sheetBody').scrollTop=0
+}
+// Recent and frequent foods come from the diary itself: newest first by entry time,
+// one row per food and portion.
+const foodKey=x=>[x.n,x.s,x.u,...keys.map(k=>x[k])].join('|')
+function asNew(x){
+  const y=hydrate({...x})
+  delete y.id;delete y.t;delete y.d;delete y.m
+  return y
+}
+function recents(n=12){
+  const seen=new Set(),out=[]
+  const sorted=S.log.map((x,i)=>[x,x.t||i]).sort((a,b)=>b[1]-a[1])
+  for(const [x] of sorted){
+    const k=foodKey(x)
+    if(seen.has(k)||x.n==='Quick calories')continue
+    seen.add(k);out.push(asNew(x))
+    if(out.length>=n)break
+  }
+  return out
+}
+function frequents(n=5){
+  const since=shiftDate(date(),-60),count=new Map()
+  for(const x of S.log){
+    if(x.d<since||x.n==='Quick calories')continue
+    const k=foodKey(x),c=count.get(k)
+    if(c)c[1]++;else count.set(k,[x,1])
+  }
+  return [...count.values()].filter(c=>c[1]>=3).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([x,c])=>({...asNew(x),times:c}))
+}
+function tabContent(){
+  const blank=(k,title,text)=>'<div class="blank">'+icon(k,30)+'<h3>'+title+'</h3><p>'+text+'</p></div>'
+  if(logTab==='quick'){
+    const action=(k,t,sub,f,c)=>B(icon(k,22)+'<span>'+t+'<small>'+sub+'</small></span>',f,'action '+c)
+    return '<div class="actions">'+action('manual','Manual entry','Name, calories and protein','edit()','manual')+action('bolt','Quick calories','Just a number, 0 g protein','quick()','quickCal')+
+      action('check','Check a food','CTP without logging',"edit({},'check')",'checkFood')+action('meal','Estimate from ingredients','Build a dish from USDA foods','estimateMeal()','estimate')+'</div>'
+  }
+  if(logTab==='saved'){
+    const items=S.saved.filter(x=>x.u!=='meal')
+    return (items.length?'<div class="list">'+items.map(x=>row(x,true)).join('')+'</div>':blank('save','Keep your regulars here','Bookmark a food from its sheet, then log it here in one tap.'))+
+      B(icon('add',18)+'New saved food','newFood()','wide newFood')
+  }
+  if(logTab==='meals'){
+    const plates=S.saved.filter(x=>x.u==='meal')
+    const from=shiftDate(logDay(),-1),y=list(from)
+    const past=meals.map((m,i)=>{
+      const items=y.filter(x=>x.m===m)
+      if(!items.length)return ''
+      const [c,p]=total(items)
+      return '<div class="row">'+B('<strong>'+m+' · '+friendly(from)+'</strong><small>'+items.length+(items.length===1?' item':' items')+' · '+fmt(c)+' kcal · '+fmt(p)+'g P</small>','copyMealTo('+i+')','name')+
+        '<span class="rowRatio">'+ctp(c,p)+'</span>'+tool('add','Log '+m.toLowerCase()+' from '+friendly(from).toLowerCase(),'copyMealTo('+i+')','circle plus')+'</div>'
+    }).join('')
+    return (past?'<h3>From '+friendly(from).toLowerCase()+'</h3><div class="list">'+past+'</div>'+
+      B(icon('copy',17)+'Copy all of '+friendly(from).toLowerCase(),'copyMealTo()','wide'):'')+
+      '<h3>Saved meals</h3>'+(plates.length?'<div class="list">'+plates.map(x=>row(x,true)).join('')+'</div>':
+      '<p class="hint">Save a meal from your diary with the bookmark next to its name.</p>')
+  }
+  const freq=frequents(),inFreq=new Set(freq.map(foodKey)),rec=recents(12+freq.length).filter(x=>!inFreq.has(foodKey(x))).slice(0,12)
+  const restaurants='<h3>Restaurant menus</h3><small>'+menuSummary()+' · 87,070 USDA foods</small><div class="rail">'+brands.map((b,i)=>B(esc(b)+'<small>'+(menus[b].archive?'Estimate · Archive':menus[b].rows.length+' items · Official')+'</small>','brandSearch('+i+')','brand')).join('')+'</div>'+
+    '<div class="example">'+B(icon('bolt',15)+'Try “Crispy Rice Bowl double chicken”','tryExtra()','textButton')+'</div>'
+  return (freq.length?'<h3>Frequent</h3><div class="list">'+freq.map(x=>row(x,true)).join('')+'</div>':'')+
+    (rec.length?'<h3>Recent</h3><div class="list">'+rec.map(x=>row(x,true)).join('')+'</div>':blank('clock','Your recent foods land here','Search above or use Quick add. Next time it’s one tap.'))+restaurants
+}
+// Log yesterday's meal (or the whole day) into the sheet's destination.
+function copyMealTo(i){
+  const from=shiftDate(logDay(),-1),m=meals[i],d=logDay(),to=i==null?null:mealTarget()
+  const src=list(from).filter(x=>i==null||x.m===m)
+  if(!src.length)return
+  const t=Date.now(),was=day
+  day=d
+  if(!change(()=>{for(const x of src){const y={...x,d,t};if(to)y.m=to;delete y.id;S.log.push(y)}},'Added '+src.length+(src.length===1?' item':' items')+' to '+(to||'the diary').toLowerCase()))day=was
 }
 function startSearch(){
-  query='';category='';sortBy=0;limit=30
-  go(1,true)
+  openLog(null,false)
   $('#query').focus()
 }
 function instant(i){
-  let x={...pool[i],d:logDay(),m:$('#libMeal')?.value||mealTarget()}
+  const x={...asNew(pool[i]),d:logDay(),m:mealTarget(),t:Date.now()}
   if(S.review)return edit(x)
-  change(()=>S.log.push(x),'Added to '+x.m.toLowerCase())
+  const was=day
+  day=x.d
+  if(!change(()=>S.log.push(x),'Added '+x.n+' to '+x.m.toLowerCase()))day=was
 }
-function library(){
-  sheet('Saved foods & meals',targetDate()+
-    '<div class="destination">Add to '+pick('libMeal',meals,mealTarget(),'targetMeal=this.value')+'</div>'+
-    (S.saved.length?'<p>Tap a name to edit or ＋ to log.</p>'+S.saved.map(x=>row(x)).join(''):
-      '<div class="blank">'+icon('save',32)+'<h3>Keep your regulars here</h3><p>Bookmark a search result or save a meal from your diary.</p></div>'),
-    B(icon('add')+'New food','newFood()','wide primary'))
-}
+function library(){openLog('saved',true)}
 function newFood(){edit({},'saved')}
 function quick(){edit({},'quick')}
 function choose(i){
   let x=pool[i]
   edit(x,S.saved.includes(x)?'saved':'log')
 }
-function row(x){
+// plus: a one-tap ＋ that logs to the Log sheet's destination.
+function row(x,plus=false){
   let i=pool.push(x)-1
-  const small=fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+esc(amountText(x))+(x.extra||x.archive||x.estimated?' · Estimate':'')
-  return '<div class=row>'+B('<strong>'+esc(x.n)+'</strong><small>'+small+'</small>','choose('+i+')','name')+
-    '<span class="rowRatio">'+ctp(x.c,x.p)+'</span>'+(S.saved.includes(x)?tool('add','Log '+x.n,'instant('+i+')','circle'):'')+'</div>'
+  const tag=x.edited?'Edited':x.extra||x.archive||x.estimated?'Estimate':''
+  const small=fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+esc(amountText(x))+(x.times?' · '+x.times+'×':'')+(tag?' · '+tag:'')
+  const label=esc(x.n)+', '+fmt(x.c*x.s)+' calories, '+fmt(x.p*x.s)+' grams protein'+(x.p?', CTP '+(+(x.c/x.p).toFixed(1)):'')
+  return '<div class=row><button type=button class="name" aria-label="'+label+(plus?', details':', edit')+'" onclick="choose('+i+')"><strong>'+esc(x.n)+'</strong><small>'+small+'</small></button>'+
+    '<span class="rowRatio">'+ctp(x.c,x.p)+'</span>'+(plus?tool('add','Log '+x.n+' to '+mealTarget(),'instant('+i+')','circle plus'):'')+'</div>'
 }
 function amountText(x){
   const s=+(+x.s).toFixed(3)
@@ -142,7 +264,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   const amount=stepper(x)
   const customize=!q&&!check
   const footer=(label,value,cls='primary')=>'<button type="button" data-for="entry" class="wide '+cls+'" value="'+value+'">'+label+'</button>'
-  const submit=footer(lib?'Save to library':i>=0?'Save changes':'Log food','submit')
+  const submit=footer(lib?'Save to library':i>=0?'Save changes':'Add to '+(x.m||mealTarget()),'submit')
   const remove=i<0?'':B(icon('trash',17)+'Delete','','danger')
   let body,actions=submit
   if(check){
@@ -151,22 +273,25 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   }else if(q){
     body=F('c','Calories','','number','required max="100000" placeholder="0" class="bigField"')+
       '<div class="choices">'+[100,200,300,500].map(n=>B('+'+n,'quickPlus('+n+')')).join('')+'</div>'+
-      destination(x,i<0)+'<div id="preview" aria-live="polite"></div>'
+      destination(x,i<0)
   }else if(review){
     const heading=x.brand&&x.title&&base.n===x.brand+' · '+x.title?x.title:base.n
-    body='<div class="foodTitle"><div><h1>'+esc(heading)+'</h1><div id="foodSource">'+sourceLine(x)+'</div>'+'</div><div id="foodScore"></div></div>'+
-      '<div id="nutrients" class="nutrients"></div>'+(customize?extraControls(x,x.extra?.id||requestedProtein(x,x.request)):'')+amount+destination(x,i<0)+
-      '<div id="preview" class="dayPreview" aria-live="polite"></div>'+
+    body='<div class="foodTitle"><div><h1 title="'+esc(heading)+'">'+esc(heading)+'</h1><div id="foodSource">'+sourceLine(x)+'</div>'+'</div><div id="foodScore"></div></div>'+
+      amount+'<div id="nutrients" class="nutrients"></div>'+(customize?extraControls(x,x.extra?.id||requestedProtein(x,x.request)):'')+destination(x,i<0)+
       '<div class="moreFields">'+details+remove+'</div>'
   }else{
-    body=sourceLine(x)+details+(customize?extraControls(x,x.extra?.id||''):'')+amount+(lib?'':destination(x,i<0))+'<div id="preview" aria-live="polite"></div>'+remove
+    body=sourceLine(x)+details+(customize?extraControls(x,x.extra?.id||''):'')+amount+(lib?'':destination(x,i<0))+remove
   }
   const existing=S.saved.findIndex(y=>y.n===x.n&&keys.every(k=>y[k]===x[k])&&y.s===x.s)
   if(!lib&&!q&&!check){
     actions='<div class="submitRow">'+submit+'<button type="button" data-for="entry" value="copy" class="tool bookmark'+(existing>=0?' marked':'')+
-      '" aria-label="Save to library">'+icon('save',23)+'</button></div>'
+      '" aria-label="Save to library">'+icon('save',23)+'<span>Save</span></button></div>'
   }
-  sheet(title,'<form id="entry" onsubmit="return false" data-enter="'+(check?'':'dialog footer .primary')+'">'+body+'</form>',actions)
+  // The day impact sits in the sticky footer, next to the button that commits it.
+  if(!check)actions='<div id="preview" class="impact" aria-live="polite"></div>'+actions
+  const back=logOpen&&!check?tool('back','Back to search','openLog(null,true)','back'):''
+  sheet(title,'<form id="entry" onsubmit="return false" data-enter="'+(check?'':'dialog footer .primary')+'">'+body+'</form>',actions,back)
+  if(review)D.classList.add('foodSheet')
   const form=$('#entry')
   if(x.assumptions&&review){
     const note=document.createElement('p')
@@ -230,11 +355,18 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
       panel.innerHTML=y.s?'': '<small>Enter a serving greater than zero.</small>'
       return
     }
-    const [c,p]=total(list(y.d).filter(z=>z!==original))
-    if(q)panel.innerHTML='<small>Counts as 0g protein · Daily CTP after '+ctp(c+y.c,p)+'</small>'
-    else if(review){
-      panel.innerHTML='<span>Daily CTP</span><div>'+(c||p?ctp(c,p)+' <small>to</small> ':'')+ctp(c+y.c*y.s,p+y.p*y.s)+'</div>'
-    }else panel.innerHTML='<small>'+fmt(y.c*y.s)+' kcal · '+fmt(y.p*y.s)+'g protein · CTP '+ctp(y.c,y.p)+'</small>'
+    const others=list(y.d).filter(z=>z!==original&&(!original?.id||z.id!==original.id)),[c,p]=total(others)
+    const g=goalsFor(y.d),kc=n=>Math.round(n).toLocaleString('en-US')
+    if(!lib&&i<0){const b=D.querySelector('footer .primary');if(b)b.textContent='Add to '+(y.m||mealTarget())+(y.d===date()?'':' · '+friendly(y.d))}
+    if(lib)panel.innerHTML='<small>'+fmt(y.c*y.s)+' kcal · '+fmt(y.p*y.s)+'g protein · CTP '+ctp(y.c,y.p)+'</small>'
+    else{
+      const C=c+y.c*y.s,P=p+y.p*y.s,arrow=' <i aria-hidden="true">→</i><span class="sr"> to</span> '
+      panel.innerHTML='<span class="when">'+friendly(y.d)+' after this</span>'+
+        '<span><small>CTP</small> '+(others.length&&p?ctp(c,p,g)+arrow:'')+(P?ctp(C,P,g):'—')+'</span>'+
+        '<span><small>kcal</small> '+(others.length?kc(c)+arrow:'')+kc(C)+(g.cal?'<small>/'+kc(g.cal)+'</small>':'')+'</span>'+
+        '<span><small>protein</small> '+(others.length?fmt(p)+arrow:'')+fmt(P)+'<small>/'+(planFor(y.d).type===2?planFor(y.d).pack:g.goal)+'g</small></span>'+
+        (q?'<span class="note">Counts as 0 g protein</span>':'')
+    }
     if($('#unitNote'))$('#unitNote').textContent=y.u==='serving'?'':y.u
     const bookmark=$('.bookmark')
     if(bookmark){
@@ -273,8 +405,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
       S.saved.push(y)
       const ok=save()
       if(!ok){S.saved.pop();$('#preview').textContent='Could not save in this browser';return}
-      if(page===1)D.addEventListener('close',()=>{if(page===1)find()},{once:true})
-      $('.bookmark').setAttribute('aria-pressed','true')
+            $('.bookmark').setAttribute('aria-pressed','true')
       $('.bookmark').classList.add('marked')
       $('#preview').textContent='Saved to library'
       return
@@ -283,7 +414,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     if(i>=0&&j<0)return sheetError('This entry was removed in another tab.')
     const msg=lib?'Saved to library':j>=0?'Entry updated':'Added to '+y.m.toLowerCase()
     const was=[day,targetMeal]
-    if(!lib){day=y.d;targetMeal=page===1?y.m:null}
+    if(!lib){day=y.d;targetMeal=null;targetDay=null}
     if(!change(()=>{if(j>=0)store()[j]=y;else store().push(y)},msg))[day,targetMeal]=was
   }
   preview()

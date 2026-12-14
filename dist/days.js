@@ -4,7 +4,7 @@ function planFor(d){
 }
 function selectMode(type){
   const previous=planFor(day)
-  if(previous.type===type){if(type)planEditor(type);return}
+  if(previous.type===type){if(type)planEditor(type);else if(D.open)D.close();return}
   if(type===1&&!S.cutDefaults)return planEditor(type)
   change(()=>{
     S.plans??={}
@@ -58,24 +58,44 @@ function modeSwitch(type){
   return '<div class="dayModes" role="group" aria-label="Day type">'+modes.map((name,i)=>
     '<button aria-pressed="'+(i===type)+'" onclick="selectMode('+i+')">'+name+'</button>').join('')+'</div>'
 }
-function summaryFor(plan,a,protein,ratio,calories){
-  const [c,p]=total(a)
-  const duo=(l,r)=>'<div class="stats duo '+(!S.bars?'plain':'')+'">'+l+r+'</div>'
+// Day type is an occasional choice, so it sits in a chip and opens a small sheet.
+function dayTypes(){
+  const type=planFor(day).type
+  sheet('Day type · '+friendly(day),modeSwitch(type)+
+    '<ul class="modeNotes"><li><strong>Regular</strong> Protein and calories against your goals.</li><li><strong>Cut</strong> Daily burn minus a deficit sets the calorie target.</li><li><strong>Protein Pack</strong> A higher protein target for the day, judged with CTP.</li></ul>'+
+    (type?B(icon('settings',17)+'Edit '+modes[type]+' targets','planEditor('+type+')','wide'):''))
+}
+function bar(frac,over=false){
+  if(frac==null||!S.bars)return ''
+  return '<i class="bar'+(over?' over':'')+'"><span style="width:'+Math.max(2,Math.min(100,100*frac))+'%"></span></i>'
+}
+function cell(cls,label,value,sub,meter,color){
+  return '<div class="cell '+cls+'" style="--tone:'+color+'"><span class="label">'+label+'</span><strong>'+value+'</strong><small>'+sub+'</small>'+meter+'</div>'
+}
+// A compact three-up summary: protein, calories (or the Cut target) and daily CTP.
+function summaryFor(plan,a){
+  const [c,p,h,f]=total(a),dated=goalsFor(day),g=plan.type===2?plan.pack:dated.goal,k=dated.cal,r=p?c/p:null
+  const protein=cell('pro',p>g?'Protein over':'Protein left',fmt(Math.abs(g-p))+'<em>g</em>',fmt(p)+' / '+g+'g',bar(p/g),'var(--a)')
+  const cue={good:'Good ratio',ok:'Okay ratio',high:'High ratio'}
+  const ratio=cell('ctpCell','Daily CTP',p?ctp(c,p):'—',p?cue[tone(r,dated)]:a.length?'No protein yet':'Lower is better','',!p?'#a3aab2':r<=dated.low?'#92efb9':r<=dated.high?'#ffd275':'#ff8888')
+  let second,line=''
   if(plan.type===1){
     // Today's intake is partial, so show what's left and the deficit you're on pace
     // for. Burn minus eaten is only an actual deficit for a finished (past) day.
     const target=plan.burn-plan.gap,left=target-c,when=day<date()?-1:day>date()?1:0
-    const cal=gauge(c>target?'Over target':'Left to target',fmt(Math.abs(left)),fmt(c)+' / '+fmt(target)+' kcal',c/target,'#b6a5ff')
+    second=cell('cal',c>target?'Over target':'Left to target',fmt(Math.abs(left)),fmt(c)+' / '+fmt(target)+' kcal',bar(c/target,c>target),'#b6a5ff')
     const deficit=plan.burn-Math.max(c,when?c:target)
     const note=when<0?(a.length?(deficit<0?'Surplus '+fmt(-deficit):'Deficit '+fmt(deficit))+' kcal':'Nothing logged'):
       when>0?'Planned deficit '+fmt(plan.gap)+' kcal':
       c<=target?'On pace · '+fmt(plan.gap)+' kcal deficit if you stop at target':(deficit<0?'Projected surplus '+fmt(-deficit):'Projected deficit '+fmt(deficit))+' kcal'
-    return duo(protein,cal)+'<div class="goalLine">'+B(icon('settings',16)+'Burn '+plan.burn+' kcal','planEditor(1)','textButton')+'<small>'+note+'</small></div>'+
-      '<div class="minor"><span>Daily CTP &nbsp; <strong>'+ctp(c,p)+'</strong></span></div>'
+    line='<div class="goalLine">'+B(icon('settings',16)+'Burn '+plan.burn+' kcal','planEditor(1)','textButton')+'<small>'+note+'</small></div>'
+  }else{
+    second=cell('cal','Calories',fmt(c),k?fmt(Math.abs(k-c))+(c>k?' over':' left'):'kcal eaten',bar(k?c/k:null,k&&c>k),'#b6a5ff')
+    if(plan.type===2)line='<div class="goalLine">'+B(icon('settings',16)+'Goal '+plan.pack+'g','planEditor(2)','textButton')+'<small>'+fmt(c)+' kcal eaten</small></div>'
   }
-  return duo(protein,plan.type===2?ratio:calories)+
-    (plan.type===2?'<div class="goalLine">'+B(icon('settings',16)+'Goal '+plan.pack+'g','planEditor(2)','textButton')+'<small>'+fmt(c)+' kcal eaten</small></div>':
-    '<div class="minor"><span>Daily CTP &nbsp; <strong>'+ctp(c,p)+'</strong></span></div>')
+  const extra=S.extra?'<small class="macroLine">Carbs '+(h==null?'—':fmt(h)+'g')+' · Fat '+(f==null?'—':fmt(f)+'g')+'</small>':''
+  return '<div class="sumHead">'+B(icon(['target','bolt','add'][plan.type]||'target',15)+modes[plan.type]+icon('next',14),'dayTypes()','dayChip')+extra+'</div>'+
+    '<div class="summary'+(a.length?'':' quiet')+'">'+protein+second+ratio+'</div>'+line
 }
 function dayLabel(d,c){
   const plan=planFor(d)

@@ -1,0 +1,123 @@
+// The December 2026 redesign: Log sheet with one-tap re-logging, Copy yesterday,
+// the compact summary with the day-type chip, first-run onboarding and Trends.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { diary } = require('./harness.cjs')
+
+const entry = (d, m, n, c, p, t) => ({ id: 'e' + n.replace(/\W/g, '') + d + m, t, d, m, n, c, p, h: null, f: null, s: 1, u: 'serving' })
+
+test('the diary shows a compact summary and the day type sits in a chip', t => {
+  const { w, el, all, click } = diary(t)
+  assert.equal(all('.dashboard .cell').length, 3)
+  assert.equal(w.document.querySelector('.shortcuts'), null, 'no duplicate shortcut row')
+  assert.equal(w.document.querySelector('main .dayModes'), null, 'no segmented control on the diary')
+  assert.match(el('.dayChip').textContent, /Regular/)
+  click('.dayChip')
+  assert.ok(el('dialog').open)
+  assert.equal(el('.dayModes [aria-pressed=true]').textContent, 'Regular')
+  click('.dayModes button:last-child')
+  assert.match(el('.dayChip').textContent, /Protein Pack/)
+})
+
+test('re-logging a recent food takes two taps: Log, then ＋', t => {
+  const yesterday = new Date(Date.now() - 864e5)
+  const iso = new Date(+yesterday - yesterday.getTimezoneOffset() * 6e4).toISOString().slice(0, 10)
+  const { w, el, click, data } = diary(t, { initial: { log: [entry(iso, 'Breakfast', 'Greek yogurt', 59, 10, 1)], saved: [] } })
+  click('nav .fab')
+  assert.equal(el('[data-tab=recent]').getAttribute('aria-selected'), 'true')
+  assert.match(el('#results').textContent, /Greek yogurt/)
+  const before = data().log.length
+  click('#results .plus')
+  const log = data().log
+  assert.equal(log.length, before + 1)
+  const added = log.at(-1)
+  assert.equal(added.d, w.eval('logDay()'))
+  assert.notEqual(added.id, log[0].id, 'a re-logged entry gets its own id')
+  assert.ok(added.t > 1)
+  assert.match(el('aside').textContent, /Added Greek yogurt/)
+  click('aside button')
+  assert.equal(data().log.length, before)
+})
+
+test('the destination chip sends one-tap logs to another meal and day', t => {
+  const { w, click, data } = diary(t, { initial: { log: [], saved: [{ id: 's1', n: 'Oats', c: 380, p: 24, h: null, f: null, s: 1, u: 'serving' }] } })
+  click('nav .fab'); click('[data-tab=saved]')
+  click('.destChip'); click('[data-meal=Dinner]'); click('[data-day="' + w.eval('date(-1)') + '"]')
+  assert.match(w.document.querySelector('.destChip').textContent, /Dinner · Yesterday/)
+  click('#results .plus')
+  assert.deepEqual([data().log[0].m, data().log[0].d], ['Dinner', w.eval('date(-1)')])
+})
+
+test('Copy yesterday fills an empty day and a single empty meal, with Undo', t => {
+  const { w, el, click, data, all } = diary(t, { initial: { log: [], saved: [] } })
+  const y = w.eval('date(-1)'), today = w.eval('date()')
+  w.eval(`S.log.push(${JSON.stringify(entry(y, 'Lunch', 'Bowl', 600, 40, 1))},${JSON.stringify(entry(y, 'Dinner', 'Fish', 300, 30, 2))});save();render()`)
+  assert.match(el('.emptyDay').textContent, /Nothing logged yet/)
+  click('.copyDay')
+  assert.equal(data().log.filter(x => x.d === today).length, 2)
+  click('aside button')
+  assert.equal(data().log.filter(x => x.d === today).length, 0)
+  w.eval(`S.log.push(${JSON.stringify({ ...entry(today, 'Lunch', 'Soup', 200, 10, 3), id: 'esoup' })});save();render()`)
+  const dinner = all('.copyMeal').find(b => /dinner/.test(b.textContent))
+  assert.ok(dinner, 'empty dinner offers yesterday’s dinner')
+  dinner.click()
+  assert.deepEqual(data().log.filter(x => x.d === today).map(x => x.n).sort(), ['Fish', 'Soup'])
+})
+
+test('the food sheet puts the amount first and shows the day impact in the footer', t => {
+  const { w, el, set } = diary(t)
+  w.eval("query='sweetgreen crispy rice bowl';go(1,true)")
+  el('#results .menuRow').click()
+  const body = el('dialog .sheetBody').innerHTML
+  assert.ok(body.indexOf('class="portion"') < body.indexOf('id="nutrients"'), 'amount row before nutrition')
+  assert.ok(el('dialog footer #preview'), 'impact lives in the sticky footer')
+  assert.match(el('#preview').textContent, /CTP.*kcal.*protein/s)
+  assert.ok(el('.double'), 'double protein stays visible outside Edit')
+  assert.equal(el('#correction').open, false, 'corrections are tucked behind Edit')
+  assert.match(el('dialog footer .primary').textContent, /^Add to /)
+  set('#m', 'Dinner')
+  assert.equal(el('dialog footer .primary').textContent, 'Add to Dinner')
+  assert.ok(el('dialog header .back'), 'Back returns to the search')
+  el('dialog header .back').click()
+  assert.equal(el('#query').value, 'sweetgreen crispy rice bowl')
+})
+
+test('first run shows three skippable steps once, and only without a diary', t => {
+  const fresh = diary(t, { onboard: true })
+  assert.ok(fresh.el('dialog').open)
+  assert.match(fresh.el('dialog').textContent, /Calories per gram of protein/)
+  fresh.click('dialog footer .primary')
+  fresh.click('.presets [role=radio]')
+  fresh.click('dialog footer .primary')
+  assert.equal(fresh.data().goal, 150)
+  assert.equal(fresh.data().cal, 1800)
+  assert.match(fresh.el('dialog').textContent, /Log something you ate/)
+  fresh.click('dialog header .skip')
+  assert.equal(fresh.el('dialog').open, false)
+  assert.equal(fresh.w.localStorage['ratio.onboarded'], '1')
+
+  const skipped = diary(t, { onboard: true })
+  skipped.click('dialog header .skip')
+  assert.equal(skipped.w.localStorage.ratio, undefined, 'skipping stores no diary')
+
+  const existing = diary(t, { onboard: true, initial: { log: [], saved: [] } })
+  assert.equal(existing.el('dialog').open, false, 'someone with a stored diary never sees it')
+})
+
+test('Trends marks unlogged and incomplete days, draws the goal and counts goal hits', t => {
+  const { w, el, all, click } = diary(t, { initial: { log: [], saved: [], goal: 100 } })
+  const d = i => w.eval(`date(${i})`)
+  const log = [entry(d(-1), 'Lunch', 'A', 500, 60, 1), entry(d(-1), 'Dinner', 'B', 500, 60, 2), entry(d(-2), 'Lunch', 'C', 400, 30, 3), entry(d(0), 'Lunch', 'D', 300, 20, 4)]
+  w.eval(`S.log=${JSON.stringify(log)};save()`)
+  click('nav [data-page="2"]')
+  const bars = all('.bars button')
+  assert.equal(bars.length, 7)
+  assert.equal(bars.filter(b => b.classList.contains('none')).length, 4)
+  assert.equal(bars.filter(b => b.classList.contains('partial')).length, 2, 'today and a one-meal day are incomplete')
+  assert.ok(bars.at(-2).classList.contains('hit'))
+  assert.ok(el('.goalMark'))
+  assert.equal(all('.weekdays span').at(-1).textContent, 'Today')
+  assert.match(el('.kpis').textContent, /1\/7Protein goal hit/)
+  assert.match(el('.chart small').textContent, /1 complete day · 2 incomplete left out/)
+  assert.equal(el('.chart b').textContent, '120g', 'the average uses complete days only')
+})

@@ -10,7 +10,7 @@ test('focus returns to the opener after a sheet closes, even after a re-render',
   w.eval('D.close()')
   assert.equal(w.document.activeElement.getAttribute('aria-label'), 'Add to Lunch')
   el('[aria-label="Add to Lunch"]').focus(); el('[aria-label="Add to Lunch"]').click()
-  el('.action').click()
+  el('[data-tab=quick]').click(); el('.action.manual').click()
   h.set('#n', 'X'); h.set('#c', 1); h.set('#p', 1); h.submit()
   assert.equal(w.document.activeElement.getAttribute('aria-label'), 'Add to Lunch')
 })
@@ -39,7 +39,7 @@ test('search Retry terminates the previous worker', t => {
     w.fetch = () => new Promise(() => {})
     w.Worker = class { constructor() { this.dead = false; made.push(this) } postMessage() {} terminate() { this.dead = true } }
   } })
-  w.eval("go(1);query='rice';render()")
+  w.eval("query='rice';go(1,true)")
   return new Promise(ok => setTimeout(() => {
     w.eval('foodQuery=null;lookupFoods()')
     setTimeout(() => { assert.equal(made.length, 2); assert.ok(made[0].dead); ok() }, 200)

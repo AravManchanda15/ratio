@@ -1,5 +1,5 @@
-const $=s=>document.querySelector(s),D=$('dialog'),V=k=>{const el=$('#'+k),v=el.value.trim();return el.hasAttribute('data-num')?decimal(v):v},esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),B=(t,f,c='')=>'<button type=button class="'+c+'" onclick="'+f+'">'+t+'</button>',F=(k,l,v='',t='number',a='')=>'<label>'+l+'<input id="'+k+'" type="'+(t==='number'?'text':t)+'" value="'+esc(v)+'" '+(t==='number'?'data-num min=0 inputmode=decimal autocomplete=off ':'')+a+'></label>',date=(i=0)=>{let d=new Date;d.setDate(d.getDate()+i);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},fmt=n=>n==null||!Number.isFinite(+n)?'':String(Math.round(n)+0),exact=n=>n==null?'':String(+(+n).toFixed(2)),meals=['Breakfast','Lunch','Dinner','Snacks'],meal=()=>{const h=new Date().getHours();return h<3?'Snacks':h<11?'Breakfast':h<16?'Lunch':h<23?'Dinner':'Snacks'},keys=['c','p','h','f'],labels=['Calories','Protein','Carbs','Fat'],total=a=>keys.map(k=>a.some(x=>x[k]==null)?null:a.reduce((n,x)=>n+x[k]*x.s,0)),list=d=>S.log.filter(x=>x.d===d),ctp=(c,p,g=goalsFor(day))=>!p?'no protein':'<span style="color:'+(c/p<=g.low?'#92efb9':c/p<=g.high?'#ffd275':'#ff8888')+'">'+ctpText(c/p,g)+'</span>',pick=(k,a,v,f='')=>'<select id='+k+' onchange="'+f+'">'+a.map(t=>'<option '+(t===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'
-let targetMeal=null
+const $=s=>document.querySelector(s),D=$('dialog'),V=k=>{const el=$('#'+k),v=el.value.trim();return el.hasAttribute('data-num')?decimal(v):v},esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),B=(t,f,c='')=>'<button type=button class="'+c+'" onclick="'+f+'">'+t+'</button>',F=(k,l,v='',t='number',a='')=>'<label>'+l+'<input id="'+k+'" type="'+(t==='number'?'text':t)+'" value="'+esc(v)+'" '+(t==='number'?'data-num min=0 inputmode=decimal autocomplete=off ':'')+a+'></label>',date=(i=0)=>{let d=new Date;d.setDate(d.getDate()+i);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)},fmt=n=>n==null||!Number.isFinite(+n)?'':String(Math.round(n)+0),exact=n=>n==null?'':String(+(+n).toFixed(2)),meals=['Breakfast','Lunch','Dinner','Snacks'],meal=()=>{const h=new Date().getHours();return h<3?'Snacks':h<11?'Breakfast':h<16?'Lunch':h<23?'Dinner':'Snacks'},keys=['c','p','h','f'],labels=['Calories','Protein','Carbs','Fat'],total=a=>keys.map(k=>a.some(x=>x[k]==null)?null:a.reduce((n,x)=>n+x[k]*x.s,0)),list=d=>S.log.filter(x=>x.d===d),ctp=(c,p,g=goalsFor(day))=>!p?'no protein':'<span class="tone '+tone(c/p,g)+'" title="'+{good:'Good',ok:'OK',high:'High'}[tone(c/p,g)]+' CTP" style="color:'+(c/p<=g.low?'#92efb9':c/p<=g.high?'#ffd275':'#ff8888')+'">'+ctpText(c/p,g)+'</span>',tone=(r,g=goalsFor(day))=>r<=g.low?'good':r<=g.high?'ok':'high',pick=(k,a,v,f='')=>'<select id='+k+' onchange="'+f+'">'+a.map(t=>'<option '+(t===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'
+let targetMeal=null,targetDay=null
 // Number fields are text inputs with a decimal keypad, so "1,5" and "1 200" work and
 // no browser-specific number parsing applies. "1,200" (thousands) reads as 1200.
 function decimal(v){
@@ -217,7 +217,7 @@ function dateCheck(){
 // Settings can turn it off (S.lateNight=false).
 let lateSkip=null
 function lateNight(){return S.lateNight!==false&&lateSkip!==date()&&new Date().getHours()<3}
-function logDay(){return day===date()&&lateNight()?date(-1):day}
+function logDay(){return targetDay||(day===date()&&lateNight()?date(-1):day)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)dateCheck()})
 window.addEventListener('focus',dateCheck)
 D.addEventListener('close',dateCheck)
@@ -329,9 +329,17 @@ function sheetError(t){
 }
 function toast(message,undoable=true,ms=8000){
   clearTimeout(timer)
-  $('aside').innerHTML=esc(message)+(undoable&&prev?' '+B('Undo','undo()'):'')
-  timer=setTimeout(()=>$('aside').innerHTML='',ms)
-  glide($('aside'),{opacity:[.4,1],transform:['translate(-50%,14px)','translate(-50%,0)']})
+  const a=$('aside'),undo=undoable&&prev
+  a.innerHTML='<span>'+esc(message)+'</span>'+(undo?B('Undo','undo()'):'')+'<i class="timer" style="animation-duration:'+ms+'ms"></i>'
+  a.classList.toggle('withUndo',!!undo)
+  // The timer pauses while the toast is hovered or focused (WCAG 2.2.1).
+  let left=ms,started=Date.now()
+  const stop=()=>{clearTimeout(timer);left-=Date.now()-started;a.classList.add('paused')}
+  const go=()=>{clearTimeout(timer);started=Date.now();a.classList.remove('paused');timer=setTimeout(()=>{a.innerHTML='';a.onmouseenter=a.onmouseleave=a.onfocusin=a.onfocusout=null},Math.max(left,1500))}
+  a.onmouseenter=a.onfocusin=stop
+  a.onmouseleave=a.onfocusout=go
+  go()
+  glide(a,{opacity:[.4,1],transform:['translate(-50%,14px)','translate(-50%,0)']})
 }
 // Apply a change, persist it, and only then close the sheet. A failed save rolls
 // the change back and keeps the sheet open with the reason.

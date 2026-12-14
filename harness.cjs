@@ -37,6 +37,7 @@ function diary(t, opts = {}) {
         }
         w.Date = FakeDate
       }
+      if (!opts.onboard) w.localStorage['ratio.onboarded'] = '1'
       if (opts.initial !== undefined) w.localStorage.ratio = typeof opts.initial === 'string' ? opts.initial : JSON.stringify(opts.initial)
       opts.beforeParse?.(w)
     }
@@ -59,7 +60,7 @@ function diary(t, opts = {}) {
 }
 const today = w => w.eval('date()')
 const manual = ({ click, set, submit }, n, c, p, s = 1) => {
-  click('nav .fab'); click('.action')
+  click('nav .fab'); click('[data-tab=quick]'); click('.action.manual')
   set('#n', n); set('#c', c); set('#p', p); set('#s', s)
   submit()
 }

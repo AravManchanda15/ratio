@@ -26,9 +26,9 @@ function app(t,initial){
     el.dispatchEvent(new w.Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}))
   }
   const state=()=>JSON.parse(w.localStorage.ratio)
-  const query=q=>{if(!$('#query'))click('nav button:nth-child(2)');input('#query',q)}
+  const query=q=>{if(!$('#query'))click('nav .fab');input('#query',q)}
   const shown=()=>all('#nutrients strong').map(el=>parseFloat(el.dataset.v))
-  const diary=()=>click('nav button:first-child')
+  const diary=()=>click('nav [data-page="0"]')
   const log=()=>click('dialog footer .primary')
   return {w,$,all,click,input,state,query,shown,diary,log}
 }
@@ -137,7 +137,7 @@ test('Bookmark, log, then edit the saved base without duplicating extras or rewr
   const original=state().log[0]
   assert.deepEqual(macros(original),doubled)
   diary()
-  const library=()=>click('.shortcuts button:last-child')
+  const library=()=>{click('nav .fab'); click('[data-tab=saved]')}
   library()
   click('dialog .row .name')
   assert.equal(+$('#c').value,640)
