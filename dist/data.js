@@ -82,11 +82,24 @@ function migrate(stored){
   if(lost.length)out.lost=lost;else delete out.lost
   out.goalLog=goalHistory(out)
   if(out.plans!=null&&(typeof out.plans!=='object'||Array.isArray(out.plans)))out.plans={}
+  if(out.plans){
+    out.plans={...out.plans}
+    for(const [d,old] of Object.entries(out.plans)){
+      if(!old||typeof old!=='object')continue
+      // Legacy plans can still have a dormant pack value after a switch to Cut.
+      const {pack,proteinGoal,...plan}=old
+      const goal=numOrNull(proteinGoal)??(old.type===2?numOrNull(pack)??numOrNull(out.packGoal):null)
+      if(old.type===2)plan.type=0
+      if(goal>0)plan.proteinGoal=goal
+      out.plans[d]=plan
+    }
+  }
+  delete out.packGoal
   for(const k of ['goal','low','high'])if(!(+out[k]>0))delete out[k]
   if(out.cal!=null&&!(+out.cal>0))out.cal=null
   return out
 }
-// Goals are dated like Cut and Pack plans: a change applies from today on and past
+// Goals are dated like Cut plans: a change applies from today on and past
 // days keep the goals they had. S.goal, S.cal, S.low and S.high mirror the latest
 // entry so older readers (perks.js) keep working.
 const goalFields=['goal','cal','low','high']
@@ -96,7 +109,13 @@ function goalHistory(s){
   if(!list.length)list.push(pick({from:'0000-01-01',goal:s.goal,cal:s.cal,low:s.low,high:s.high}))
   return list.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0)
 }
+// A plan overrides the dated defaults for one date only.
 function goalsFor(d){
+  const g=baseGoalsFor(d),plan=S.plans?.[d]
+  if(!plan)return g
+  return {...g,goal:plan.proteinGoal??g.goal,cal:plan.type===1?plan.burn-plan.gap:g.cal}
+}
+function baseGoalsFor(d){
   const list=S.goalLog
   if(!Array.isArray(list)||!list.length)return {goal:S.goal,cal:S.cal,low:S.low,high:S.high}
   let g=list[0]
@@ -107,7 +126,7 @@ function setGoals(values,from=date()){
   S.goalLog=goalHistory(S).filter(g=>g.from!==from)
   S.goalLog.push({from,...values})
   S.goalLog.sort((a,b)=>a.from<b.from?-1:1)
-  const g=goalsFor('9999-12-31')
+  const g=baseGoalsFor('9999-12-31')
   for(const k of goalFields)S[k]=g[k]
 }
 // Entry snapshots keep exact nutrition, servings, source label and extras. Bulky

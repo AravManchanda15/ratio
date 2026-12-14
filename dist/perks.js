@@ -13,7 +13,10 @@ function getPerks(practice=true){
   const now=new Date()
   const today=new Date(+now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
   const plan=diary.plans?.[today]||{}
-  const mode=[0,1,2].includes(plan.type)?plan.type:0
+  const mode=plan.type===1?1:0
+  // Drive also runs without the diary scripts, including before a migrated diary is saved.
+  const history=Array.isArray(diary.goalLog)?diary.goalLog:[]
+  const dated=history.filter(g=>g?.from<=today).sort((a,b)=>a.from.localeCompare(b.from)).at(-1)||diary
   const positive=n=>Number.isFinite(n)&&n>0
   let calories=0,protein=0,entries=0
   for(const entry of diary.log||[]){
@@ -22,10 +25,11 @@ function getPerks(practice=true){
     protein+=entry.p*entry.s
     entries++
   }
-  const goal=mode===2&&positive(plan.pack)?plan.pack:positive(diary.goal)?diary.goal:130
-  const target=mode===1?plan.burn-plan.gap:diary.cal
-  const byCalories=mode!==2&&positive(target)
-  const cutoff=positive(diary.low)?diary.low:10
+  const override=plan.proteinGoal??(plan.type===2?plan.pack??diary.packGoal:null)
+  const goal=positive(override)?override:positive(dated.goal)?dated.goal:130
+  const target=mode===1?plan.burn-plan.gap:dated.cal
+  const byCalories=positive(target)
+  const cutoff=positive(dated.low)?dated.low:10
   const ratio=protein>0?calories/protein:null
   const preview=practice||entries>0
   const audible=practice||protein>=goal
@@ -38,7 +42,7 @@ function getPerks(practice=true){
   const row=(title,active,usage,status)=>'<p class="row"><span><strong>'+title+'</strong><br>'+usage+
     (practice?'':'<br>'+status)+'</span><small '+(active?'style="color:var(--a)">Ready':'>Locked')+'</small></p>'
   const html='<section><div class="row"><strong>'+count+' / 3 perks</strong><small>'+
-    (practice?'Practice':['Regular','Cut','Protein Pack'][mode]+' today')+'</small></div>'+
+    (practice?'Practice':['Regular','Cut'][mode]+' today')+'</small></div>'+
     (error?'<p>Diary unavailable. Try practice or reload.</p>':'')+
     row('Topic preview',preview,'See topics before each snap',entries?'Food logged today':'Log a food today')+
     row('Audible',audible,'Swap one question',fmt(protein)+' / '+goal+' g protein')+

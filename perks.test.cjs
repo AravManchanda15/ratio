@@ -32,9 +32,9 @@ test('Cut uses full intake target and symmetric tolerance, Regular uses calorie 
     assert.equal(check([entry(c,0)],{cal:3000},{type:1,burn:2400,gap:400}).half,expected)
   }
 })
-test('Protein Pack needs separate goal and CTP, independent of regular targets',()=>{
+test('legacy Pack uses its own protein goal with Regular calorie target',()=>{
   const packed=(c,p)=>flags(check([entry(c,p)],{goal:130,cal:1500},{type:2,pack:170}))
-  assert.deepEqual(packed(1500,150),[true,false,false])
-  assert.deepEqual(packed(1700,170),[true,true,true])
+  assert.deepEqual(packed(1500,150),[true,false,true])
+  assert.deepEqual(packed(1700,170),[true,true,false])
   assert.deepEqual(packed(1750,170),[true,true,false])
 })

@@ -488,3 +488,4 @@ main .setting summary{min-height:52px;font-size:15px}
 .notifyDays [aria-pressed=true]{background:#95f5ca20;color:var(--a)}
 #notifyStatus{color:var(--a)}
 #reminder{position:sticky;top:env(safe-area-inset-top);background:#20302d;display:flex;align-items:center;justify-content:space-between;padding:2px 6px 2px 12px;border:1px solid var(--line);border-radius:16px;z-index:3}
+.targetWarning{color:var(--a);margin-top:6px;max-height:13vh;overflow:auto;white-space:pre-line;line-height:1.5}

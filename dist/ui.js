@@ -65,12 +65,17 @@ function dateStrip(){
     (S.week===false?'':'<div class="week">'+week+'</div>')
 }
 // Copy entries from the day before the viewed day: the whole day, or one meal.
-function copyYesterday(i){
+function copyYesterday(i,confirmed=false){
   const from=shiftDate(day,-1),m=meals[i]
   const src=list(from).filter(x=>i==null||x.m===m)
   if(!src.length)return toast('Nothing to copy from '+friendly(from).toLowerCase(),false)
+  const note=destinationNote(from,day)
+  if(note&&!confirmed){
+    sheet('Different targets','<p>To: '+esc(note)+'</p>',B('Copy '+src.length+(src.length===1?' item':' items'),'copyYesterday('+(i??'undefined')+',true)','primary wide'))
+    return
+  }
   const t=Date.now()
-  change(()=>{for(const x of src){const y={...x,d:day,t};delete y.id;S.log.push(y)}},'Added '+src.length+(src.length===1?' item':' items')+' from '+(m?m.toLowerCase()+', ':'')+friendly(from).toLowerCase())
+  if(!change(()=>{for(const x of src){const y={...x,d:day,t};delete y.id;S.log.push(y)}},'Added '+src.length+(src.length===1?' item':' items')+' from '+(m?m.toLowerCase()+', ':'')+friendly(from).toLowerCase()))return
 }
 function home(){
   const a=list(day),plan=planFor(day),yesterday=list(shiftDate(day,-1))
@@ -91,8 +96,7 @@ function home(){
 // A day is incomplete when it is today or has fewer than two meals logged. Averages
 // leave incomplete days out and say so.
 function dayStats(d){
-  const entries=list(d),t=total(entries),g=goalsFor(d),plan=planFor(d)
-  const goal=plan.type===2?plan.pack:g.goal
+  const entries=list(d),t=total(entries),g=goalsFor(d),goal=g.goal
   const partial=entries.length>0&&(d===date()||new Set(entries.map(x=>x.m)).size<2)
   return {d,entries,t,g,goal,partial,hit:entries.length>0&&t[1]>=goal}
 }
@@ -157,7 +161,7 @@ function settings(){
     section('clock','Push notifications',reminderSettings())+
     section('search','Food search',toggle('directOnly','Hide related foods')+'<p>By default, see similar dishes from other restaurants and USDA foods alongside direct matches.</p><label>Restaurant sort order<select id="menuOrder" onchange="S.menuOrder=this.selectedIndex;sortBy=S.menuOrder;save()">'+sorts.map((name,i)=>'<option '+(i===(S.menuOrder||0)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>')+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+'<button role="switch" aria-checked="'+(S.lateNight!==false)+'" class="switch" onclick="S.lateNight=S.lateNight===false;this.setAttribute(&quot;aria-checked&quot;,S.lateNight);save()">Food before 3 am counts for the day before<i></i></button>'+
-      B('Manage saved foods','targetMeal=null;library()','wide')+B('Day type for '+friendly(day),'dayTypes()','wide'))+
+      B('Manage saved foods','targetMeal=null;library()','wide'))+
     section('color','Appearance',toggle('motion','Motion')+toggle('quietWins','Skip celebrations')+toggle('bars','Progress dials')+
       '<p>Accent</p><div class="swatches">'+['#95f5ca','#c4fa65','#94cfff','#b6a5ff','#eeeeee'].map((c,i)=>'<button aria-pressed="'+(S.accent===c)+'" aria-label="'+['Mint','Lime','Sky','Iris','Pearl'][i]+'" style="--swatch:'+c+'" onclick="clearTimeout(timer);document.querySelector(&quot;aside&quot;).textContent=&quot;&quot;;S.accent=&quot;'+c+'&quot;;document.body.style.setProperty(&quot;--a&quot;,S.accent);document.querySelectorAll(&quot;.swatches button&quot;).forEach(b=>b.setAttribute(&quot;aria-pressed&quot;,String(b===this)));save()"></button>').join('')+'</div>')+
     section('data','Backup & export','<p>Your diary stays in this browser only. Clearing site data removes it, so back up now and then.'+(S.backedUp?' Last backup '+friendly(S.backedUp)+'.':'')+'</p>'+B(icon('data')+'Back up everything','backup()','wide')+B('Transfer Ratio','migration.open()','wide')+B('Restore a backup','restore()','wide')+B('Export CSV for spreadsheets','csv()','wide'))+

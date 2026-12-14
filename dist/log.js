@@ -364,7 +364,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
       panel.innerHTML='<span class="when">'+friendly(y.d)+' after this</span>'+
         '<span><small>CTP</small> '+(others.length&&p?ctp(c,p,g)+arrow:'')+(P?ctp(C,P,g):'—')+'</span>'+
         '<span><small>kcal</small> '+(others.length?kc(c)+arrow:'')+kc(C)+(g.cal?'<small>/'+kc(g.cal)+'</small>':'')+'</span>'+
-        '<span><small>protein</small> '+(others.length?fmt(p)+arrow:'')+fmt(P)+'<small>/'+(planFor(y.d).type===2?planFor(y.d).pack:g.goal)+'g</small></span>'+
+        '<span><small>protein</small> '+(others.length?fmt(p)+arrow:'')+fmt(P)+'<small>/'+g.goal+'g</small></span>'+
         (q?'<span class="note">Counts as 0 g protein</span>':'')
     }
     if($('#unitNote'))$('#unitNote').textContent=y.u==='serving'?'':y.u

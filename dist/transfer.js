@@ -1,3 +1,10 @@
+// Use effective targets, including per-date overrides and Cut intake.
+function destinationNote(from,to){
+  const g=goalsFor(to),a=goalsFor(from),type=planFor(to).type
+  if(type===planFor(from).type&&goalFields.every(k=>g[k]===a[k]))return ''
+  return modes[type]+' day · '+(g.cal?'target '+Number(g.cal).toLocaleString('en-US')+' kcal':'no calorie goal')+
+    ' · '+g.goal+' g protein'+(g.low!==a.low||g.high!==a.high?' · CTP cutoffs '+g.low+' / '+g.high:'')
+}
 // References identify individual entries, even identical portions of the same food.
 function transfer(){
   const origin=day,hasEntries=list(day).length>0
@@ -43,7 +50,7 @@ function transfer(){
     if(!chosen.length)return {error:'Choose a different date or meal to move to.'}
     const changes=days.flatMap(d=>chosen.map(x=>({...x,d,m:meal||x.m})))
     const duplicates=changes.filter(y=>S.log.some(x=>x.d===y.d&&x.m===y.m&&x.n===y.n&&x.c===y.c&&x.p===y.p&&x.s===y.s)).length
-    return {changes,chosen,duplicates,range:friendly(dest)+(n>1?' – '+friendly(days.at(-1)):'')}
+    return {changes,chosen,duplicates,days,range:friendly(dest)+(n>1?' – '+friendly(days.at(-1)):'')}
   }
   function refresh(){
     confirmed=false
@@ -66,6 +73,14 @@ function transfer(){
     const [c,pro]=total(p.chosen||[])
     $('#batchInfo').textContent=p.error||fmt(c)+' kcal · '+fmt(pro)+'g protein'+(p.changes.length>p.chosen.length?' per day':'')+
       (p.duplicates?' · '+p.duplicates+' possible duplicate'+(p.duplicates===1?'':'s'):'')
+    if(p.error)return
+    const notes=p.days.map(d=>[d,destinationNote(fromInput.value,d)]).filter(([,note])=>note)
+    if(notes.length){
+      const note=document.createElement('div')
+      note.className='targetWarning'
+      note.textContent=notes.map(([d,msg])=>(p.days.length===1?'To':friendly(d))+': '+msg).join('\n')
+      $('#batchInfo').append(note)
+    }
   }
   $('#batch').onclick=e=>{
     const el=e.target.closest('button')
@@ -89,27 +104,14 @@ function transfer(){
     const p=preview()
     if(p.error)return refresh()
     if(p.duplicates&&!confirmed){confirmed=true;apply.textContent=(moving?'Move':'Copy')+' anyway · '+p.duplicates+' possible duplicate'+(p.duplicates===1?'':'s');return}
-    const previous=S.log
-    const before=JSON.stringify(S)
     const removed=new Set(moving?p.chosen.map(x=>x.id):[])
-    S.log=previous.filter(x=>!removed.has(x.id)).concat(JSON.parse(JSON.stringify(p.changes)))
-    if(!save()&&!blocked){
-      S=JSON.parse(before)
-      $('#batchInfo').textContent='Could not save changes. Your entries are unchanged.'
-      return
-    }
-    prev=before
     const destination=toInput.value
+    if(!change(()=>{
+      S.log=S.log.filter(x=>!removed.has(x.id)).concat(JSON.parse(JSON.stringify(p.changes)))
+    },(moving?'Moved ':'Copied ')+p.changes.length+(p.changes.length===1?' entry':' entries')))return
     day=destination
-    D.close();render();scrollTo(0,0)
-    clearTimeout(timer)
-    const bar=$('aside')
-    bar.textContent=(moving?'Moved ':'Copied ')+p.changes.length+(p.changes.length===1?' entry':' entries')
-    const undoButton=document.createElement('button')
-    undoButton.textContent='Undo'
-    undoButton.onclick=()=>{day=origin;undo()}
-    bar.append(undoButton)
-    timer=setTimeout(()=>bar.textContent='',8500)
+    render();scrollTo(0,0)
+    $('aside button').onclick=()=>{day=origin;undo()}
     arrive()
   }
   entries()

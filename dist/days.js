@@ -1,69 +1,61 @@
-const modes=['Regular','Cut','Protein Pack']
+const modes=['Regular','Cut']
 function planFor(d){
   return S.plans?.[d]||{type:0}
 }
+function dayTypes(){planEditor(planFor(day).type)}
 function selectMode(type){
-  const previous=planFor(day)
-  if(previous.type===type){if(type)planEditor(type);else if(D.open)D.close();return}
-  if(type===1&&!S.cutDefaults)return planEditor(type)
-  change(()=>{
-    S.plans??={}
-    S.plans[day]={...previous,type}
-    if(type===1&&!previous.burn)Object.assign(S.plans[day],S.cutDefaults)
-    if(type===2&&!previous.pack)S.plans[day].pack=S.packGoal||goalsFor(day).goal
-  },modes[type]+' selected')
+  const form=$('#planForm')
+  for(const [i,button] of form.querySelectorAll('.dayModes button').entries())button.setAttribute('aria-pressed',i===type)
+  $('#cutFields').hidden=!type
+  for(const el of form.querySelectorAll('#cutFields input,#cutFields select'))el.disabled=!type
+  $('#applyPlan').textContent='Apply '+modes[type]
+  form.oninput()
 }
 function planEditor(type){
-  const plan=planFor(day),cut=type===1
-  const fields=cut?calculator()+F('burn','Daily burn (kcal) · editable',plan.burn??S.cutDefaults?.burn,'number','required')+
-    F('gap','Target deficit (kcal)',plan.gap??S.cutDefaults?.gap,'number','required'):
-    F('pack','Protein target (g)',plan.pack??S.packGoal??goalsFor(day).goal,'number','required')
-  sheet(modes[type]+' · '+friendly(day),'<form id="planForm" onsubmit="return false" data-enter="#applyPlan">'+
-    (cut?'<p>Intake target = daily burn − target deficit. Today shows what’s left; finished days show the actual deficit.</p>':'')+
-    fields+'<p id="planFeedback" aria-live="polite"></p><p>Applies to this date and sets the default for new '+modes[type]+' days. Previous dates keep their targets.</p></form>',
-    '<button type="button" id="applyPlan" class="primary wide">Apply '+modes[type]+'</button>')
-  const form=$('#planForm')
+  const plan=planFor(day),base=baseGoalsFor(day)
+  sheet('Day type · '+friendly(day),'<form id="planForm" onsubmit="return false" data-enter="#applyPlan">'+
+    '<div class="dayModes" role="group" aria-label="Day type">'+modes.map((name,i)=>B(name,'selectMode('+i+')')).join('')+'</div>'+
+    F('proteinGoal','Protein for this day (g)',plan.proteinGoal,'number','placeholder="Default · '+base.goal+' g"')+
+    '<small>Leave blank to use your usual '+base.goal+' g goal.</small>'+
+    '<div id="cutFields"><p>Cut target = daily burn minus your deficit. These two values also become your defaults for new Cut days.</p>'+
+    calculator()+F('burn','Daily burn (kcal) · editable',plan.burn??S.cutDefaults?.burn,'number','required')+
+    F('gap','Target deficit (kcal)',plan.gap??S.cutDefaults?.gap,'number','required')+'</div>'+
+    '<p id="planFeedback" aria-live="polite"></p></form>',
+    '<button type="button" id="applyPlan" class="primary wide"></button>')
+  const form=$('#planForm'),isCut=()=>!$('#cutFields').hidden
   function check(){
-    const valid=cut?+V('gap')>0&&+V('burn')>+V('gap'):+V('pack')>0
-    $('#planFeedback').textContent=valid?(cut?'Intake target · '+fmt(V('burn')-V('gap'))+' kcal':''):cut?'Enter a positive deficit smaller than daily burn.':'Set a positive protein goal.'
-    return valid
+    const validProtein=!V('proteinGoal')||(+V('proteinGoal')>0&&Number.isFinite(+V('proteinGoal')))
+    const validCut=!isCut()||(+V('gap')>0&&+V('burn')>+V('gap')&&Number.isFinite(+V('burn')))
+    $('#planFeedback').textContent=!validProtein?'Set a positive protein goal or leave it blank.':
+      !validCut?(V('gap')?'Enter a positive deficit smaller than daily burn.':''):
+      isCut()?'Intake target · '+fmt(V('burn')-V('gap'))+' kcal':base.cal?'Calorie goal · '+fmt(base.cal)+' kcal':''
+    return validProtein&&validCut
   }
-  if(cut){
-    function updateEstimate(apply){
-      const estimate=calculateBurn()
-      $('#result').textContent=estimate?'Resting '+estimate.rest+' · Daily '+estimate.burn+' kcal':'Complete the adult profile or enter daily burn below.'
-      if(apply)$('#burn').value=estimate?.burn??''
-    }
-    updateEstimate(!!prefill)
-    for(const node of form.querySelectorAll('#calc input,#calc select'))node.oninput=()=>updateEstimate(true)
+  function updateEstimate(apply){
+    const estimate=calculateBurn()
+    $('#result').textContent=estimate?'Resting '+estimate.rest+' · Daily '+estimate.burn+' kcal':'Complete the adult profile or enter daily burn below.'
+    if(apply)$('#burn').value=estimate?.burn??''
   }
+  updateEstimate(!!prefill)
+  for(const node of form.querySelectorAll('#calc input,#calc select'))node.oninput=()=>updateEstimate(true)
   form.oninput=check
+  selectMode(type)
   $('#applyPlan').onclick=()=>{
     if(!ready(form)||!check())return
-    change(()=>{
-      S.plans??={}
-      const values=cut?{burn:+V('burn'),gap:+V('gap')}:{pack:+V('pack')}
-      if(cut){
-        S.cutDefaults=values
+    const next={...plan,type:isCut()?1:0}
+    if(V('proteinGoal'))next.proteinGoal=+V('proteinGoal')
+    else delete next.proteinGoal
+    if(!change(()=>{
+      if(next.type){
+        S.cutDefaults={burn:+V('burn'),gap:+V('gap')}
+        Object.assign(next,S.cutDefaults)
         if(calculateBurn())S.profile=readProfile()
-        prefill=null
       }
-      else S.packGoal=values.pack
-      S.plans[day]={...plan,type,...values}
-    },modes[type]+' applied')
+      S.plans??={}
+      S.plans[day]=next
+    },modes[next.type]+' applied'))return
+    prefill=null
   }
-  if(!cut||V('gap'))check()
-}
-function modeSwitch(type){
-  return '<div class="dayModes" role="group" aria-label="Day type">'+modes.map((name,i)=>
-    '<button aria-pressed="'+(i===type)+'" onclick="selectMode('+i+')">'+name+'</button>').join('')+'</div>'
-}
-// Day type is an occasional choice, so it sits in a chip and opens a small sheet.
-function dayTypes(){
-  const type=planFor(day).type
-  sheet('Day type · '+friendly(day),modeSwitch(type)+
-    '<ul class="modeNotes"><li><strong>Regular</strong> Protein and calories against your goals.</li><li><strong>Cut</strong> Daily burn minus a deficit sets the calorie target.</li><li><strong>Protein Pack</strong> A higher protein target for the day, judged with CTP.</li></ul>'+
-    (type?B(icon('settings',17)+'Edit '+modes[type]+' targets','planEditor('+type+')','wide'):''))
 }
 function bar(frac,over=false){
   if(frac==null||!S.bars)return ''
@@ -74,7 +66,7 @@ function cell(cls,label,value,sub,meter,color){
 }
 // A compact three-up summary: protein, calories (or the Cut target) and daily CTP.
 function summaryFor(plan,a){
-  const [c,p,h,f]=total(a),dated=goalsFor(day),g=plan.type===2?plan.pack:dated.goal,k=dated.cal,r=p?c/p:null
+  const [c,p,h,f]=total(a),dated=goalsFor(day),g=dated.goal,k=dated.cal,r=p?c/p:null
   const protein=cell('pro',p>g?'Protein over':'Protein left',fmt(Math.abs(g-p))+'<em>g</em>',fmt(p)+' / '+g+'g',bar(p/g),'var(--a)')
   const cue={good:'Good ratio',ok:'Okay ratio',high:'High ratio'}
   const ratio=cell('ctpCell','Daily CTP',p?ctp(c,p):'—',p?cue[tone(r,dated)]:a.length?'No protein yet':'Lower is better','',!p?'#a3aab2':r<=dated.low?'#92efb9':r<=dated.high?'#ffd275':'#ff8888')
@@ -91,17 +83,16 @@ function summaryFor(plan,a){
     line='<div class="goalLine">'+B(icon('settings',16)+'Burn '+plan.burn+' kcal','planEditor(1)','textButton')+'<small>'+note+'</small></div>'
   }else{
     second=cell('cal','Calories',fmt(c),k?fmt(Math.abs(k-c))+(c>k?' over':' left'):'kcal eaten',bar(k?c/k:null,k&&c>k),'#b6a5ff')
-    if(plan.type===2)line='<div class="goalLine">'+B(icon('settings',16)+'Goal '+plan.pack+'g','planEditor(2)','textButton')+'<small>'+fmt(c)+' kcal eaten</small></div>'
   }
   const extra=S.extra?'<small class="macroLine">Carbs '+(h==null?'—':fmt(h)+'g')+' · Fat '+(f==null?'—':fmt(f)+'g')+'</small>':''
-  return '<div class="sumHead">'+B(icon(['target','bolt','add'][plan.type]||'target',15)+modes[plan.type]+icon('next',14),'dayTypes()','dayChip')+extra+'</div>'+
+  return '<div class="sumHead">'+B(icon(['target','bolt'][plan.type]||'target',15)+modes[plan.type]+icon('next',14),'dayTypes()','dayChip')+extra+'</div>'+
     '<div class="summary'+(a.length?'':' quiet')+'">'+protein+second+ratio+'</div>'+line
 }
 function dayLabel(d,c){
   const plan=planFor(d)
-  if(!plan.type)return ''
+  if(!plan.type&&!plan.proteinGoal)return ''
   const delta=plan.burn-c,target=plan.burn-plan.gap
-  return '<small>'+modes[plan.type]+(plan.type===1&&list(d).length?(d===date()?' · '+fmt(Math.abs(target-c))+' kcal '+(c>target?'over target':'to target'):' · '+fmt(Math.abs(delta))+' kcal '+(delta<0?'surplus':'deficit')):plan.type===2?' · Goal '+plan.pack+'g':'')+'</small>'
+  return '<small>'+modes[plan.type]+(plan.type===1&&list(d).length?(d===date()?' · '+fmt(Math.abs(target-c))+' kcal '+(c>target?'over target':'to target'):' · '+fmt(Math.abs(delta))+' kcal '+(delta<0?'surplus':'deficit')):'')+(plan.proteinGoal?' · Goal '+plan.proteinGoal+'g':'')+'</small>'
 }
 
 // Optional one-time setup via a URL fragment. Remove it before any navigation.

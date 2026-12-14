@@ -17,6 +17,5 @@ function celebrate(){
  window.ratioFx.confetti({particleCount:44,spread:76,startVelocity:26,gravity:1.1,scalar:.68,ticks:95,origin:{y:.53},colors:[S.accent,'#c1acff','#ffda81','#f5fffb'],disableForReducedMotion:true})
 }
 function goalMet(){
- const plan=planFor(day)
- return total(list(day))[1]>=(plan.type===2?plan.pack:goalsFor(day).goal)
+ return total(list(day))[1]>=goalsFor(day).goal
 }
