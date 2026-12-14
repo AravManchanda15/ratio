@@ -1,5 +1,6 @@
 // Backup, restore and export. Every export opens a sheet with the text and a Copy
 // button too, because downloads are blocked in sandboxed hosts (claude.ai artifacts).
+const DRIVE_KEY='ratio.drive.v1'
 const FRANCHISE='ratio.franchise.v1'
 function stamp(){return date()}
 function download(name,text,type){
@@ -26,9 +27,10 @@ async function copyText(){
 }
 function backupText(){
   prepare()
-  let franchise=null
+  let franchise=null,drive=null
+  try{drive=JSON.parse(localStorage.getItem(DRIVE_KEY))}catch{}
   try{const raw=localStorage.getItem(FRANCHISE);franchise=raw?JSON.parse(raw):null}catch{}
-  return JSON.stringify({app:'ratio',v:VERSION,exported:new Date().toISOString(),data:S,franchise})
+  return JSON.stringify({app:'ratio',v:VERSION,exported:new Date().toISOString(),data:S,drive,franchise})
 }
 function backup(){
   const text=backupText(),name='ratio-backup-'+stamp()+'.json'
@@ -45,7 +47,7 @@ function readBackup(text){
   let data
   try{data=migrate(raw)}catch{throw Error('This doesn’t look like a Ratio backup.')}
   if(!Array.isArray(raw?.log))throw Error('This backup has no diary entries list.')
-  return {data,franchise:parsed?.app==='ratio'&&parsed.franchise&&typeof parsed.franchise==='object'?parsed.franchise:null}
+  return {data,drive:parsed?.app==='ratio'&&typeof parsed.drive==='object'?parsed.drive:null,franchise:parsed?.app==='ratio'&&parsed.franchise&&typeof parsed.franchise==='object'?parsed.franchise:null}
 }
 const sameFood=(a,b)=>a.d===b.d&&a.m===b.m&&a.n===b.n&&a.s===b.s&&keys.every(k=>a[k]===b[k])
 function mergeBackup(into,from){
@@ -53,6 +55,8 @@ function mergeBackup(into,from){
   const log=from.log.filter(x=>!ids.has(x.id)&&!into.log.some(y=>sameFood(x,y)))
   const saved=from.saved.filter(x=>!savedIds.has(x.id)&&!into.saved.some(y=>y.n===x.n&&y.s===x.s&&keys.every(k=>x[k]===y[k])))
   into.log.push(...log);into.saved.push(...saved)
+  into.dayMarks={...from.dayMarks,...into.dayMarks}
+  into.activity={...from.activity,...into.activity}
   into.plans={...(from.plans||{}),...(into.plans||{})}
   return log.length+saved.length
 }
@@ -86,7 +90,7 @@ function checkRestore(){
 function applyRestore(replace,btn){
   if(!pending)return
   if(replace&&!btn.dataset.sure){btn.dataset.sure=1;btn.textContent='Tap again to replace everything';return}
-  const {data,franchise}=pending
+  const {data,franchise,drive}=pending
   let added=0
   const ok=change(()=>{
     if(replace)S=Object.assign(defaults(),data)
@@ -94,6 +98,7 @@ function applyRestore(replace,btn){
   },replace?'Backup restored':'Merged · '+added+' new')
   if(!ok)return
   try{if(franchise&&(replace||localStorage.getItem(FRANCHISE)===null))localStorage.setItem(FRANCHISE,JSON.stringify(franchise))}catch{}
+  try{if(drive&&(replace||localStorage.getItem(DRIVE_KEY)===null))localStorage.setItem(DRIVE_KEY,JSON.stringify(drive))}catch{toast('Diary restored. Drive progress could not be saved.')}
   pending=null
 }
 // Excel opens a CSV as UTF-8 only with a byte-order mark. Cells that start like a

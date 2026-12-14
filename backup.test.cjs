@@ -8,10 +8,11 @@ test('backup holds diary, saved foods, goals and season, with a copy fallback', 
   const { w, el, filename } = h
   manual(h, 'Eggs', 155, 13)
   w.localStorage['ratio.franchise.v1'] = JSON.stringify({ archive: [1] })
+  w.localStorage['ratio.drive.v1']=JSON.stringify({played:3})
   w.backup()
   assert.match(filename(), /^ratio-backup-\d{4}-\d\d-\d\d\.json$/)
   const b = JSON.parse(el('#exportText').value)
-  assert.equal(b.app, 'ratio'); assert.equal(b.data.log[0].n, 'Eggs')
+  assert.deepEqual(b.drive,{played:3}); assert.equal(b.app, 'ratio'); assert.equal(b.data.log[0].n, 'Eggs')
   assert.ok(Array.isArray(b.data.goalLog)); assert.deepEqual(b.franchise, { archive: [1] })
   assert.ok([...w.document.querySelectorAll('dialog footer button')].some(x => x.textContent === 'Copy'))
 })
