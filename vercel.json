@@ -31,11 +31,6 @@
       "includeFiles": "dist/{foods.json,branded.json,menus.js,proteins.js,extras.js,foodwords.js,search.js,foodindex.js,database.js,dish.js}",
       "memory": 1024,
       "maxDuration": 30
-    },
-    "api/mcp.js": {
-      "includeFiles": "dist/{foods.json,branded.json,menus.js,proteins.js,extras.js,foodwords.js,search.js,foodindex.js,database.js,dish.js}",
-      "memory": 1024,
-      "maxDuration": 60
     }
   },
   "installCommand": "npm ci --ignore-scripts --no-audit --no-fund"
