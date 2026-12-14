@@ -488,3 +488,14 @@ main .setting summary{min-height:52px;font-size:15px}
 .notifyDays [aria-pressed=true]{background:#95f5ca20;color:var(--a)}
 #notifyStatus{color:var(--a)}
 #reminder{position:sticky;top:env(safe-area-inset-top);background:#20302d;display:flex;align-items:center;justify-content:space-between;padding:2px 6px 2px 12px;border:1px solid var(--line);border-radius:16px;z-index:3}
+
+.calc.compare{padding:14px 7px;margin-bottom:10px}
+.alternatives,#compareSlots{display:flex;gap:5px;width:100%;text-align:center}
+.alternatives>div,#compareSlots button{flex:1;min-width:0;padding:6px 2px;border-radius:14px}
+.alternatives>div{overflow-wrap:anywhere;font-size:14px}
+.alternatives b{display:block;font-size:clamp(19px,5vw,26px);line-height:1.4}
+.alternatives small{display:block;font-size:12px;margin-top:6px}
+.alternatives .selected{background:#ffffff09}
+#compareSlots{margin-bottom:14px}
+#compareSlots button{min-height:44px;font-size:14px}
+#compareSlots [aria-pressed=true]{color:var(--a);box-shadow:inset 0 0 0 1px var(--a)}

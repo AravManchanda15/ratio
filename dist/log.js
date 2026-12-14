@@ -141,7 +141,7 @@ function tabContent(){
   const blank=(k,title,text)=>'<div class="blank">'+icon(k,30)+'<h3>'+title+'</h3><p>'+text+'</p></div>'
   if(logTab==='quick'){
     const action=(k,t,sub,f,c)=>B(icon(k,22)+'<span>'+t+'<small>'+sub+'</small></span>',f,'action '+c)
-    return '<div class="actions">'+action('manual','Manual entry','Name, calories and protein','edit()','manual')+action('bolt','Quick calories','Just a number, 0 g protein','quick()','quickCal')+
+    return '<div class="actions">'+action('manual','Manual entry','Name, calories and protein','edit()','manual')+action('bolt','Quick calories','Calories and optional protein','quick()','quickCal')+
       action('check','Check a food','CTP without logging',"edit({},'check')",'checkFood')+action('meal','Estimate from ingredients','Build a dish from USDA foods','estimateMeal()','estimate')+'</div>'
   }
   if(logTab==='saved'){
@@ -267,12 +267,21 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   const submit=footer(lib?'Save to library':i>=0?'Save changes':'Add to '+(x.m||mealTarget()),'submit')
   const remove=i<0?'':B(icon('trash',17)+'Delete','','danger')
   let body,actions=submit
+  // Each slot is a separate alternative for today. Comparing never writes to the diary.
+  const options=[{n:'',c:'',p:'',s:'1'}]
+  let active=0
   if(check){
-    body='<div id="preview" class="calc" aria-live="polite"></div><div class="grid">'+F('c','Calories','','number','required placeholder="kcal"')+F('p','Protein (g)','','number','required placeholder="grams"')+'</div>'
+    body='<div id="preview" class="calc compare" aria-live="polite"></div>'+
+      '<div id="compareSlots"></div>'+
+      '<div class="grid">'+F('c','kcal per serving','','number','required max="100000" placeholder="Calories"')+
+      F('p','Protein per serving','','number','required max="100000" placeholder="Grams"')+
+      F('s','Servings',1,'number','required max="100000"')+
+      F('n','Name (optional)','','text','maxlength="50" placeholder="Food A"')+'</div>'
     actions=B('Done','D.close()','wide primary')+footer('Use in diary','transfer','soft')
   }else if(q){
     body=F('c','Calories','','number','required max="100000" placeholder="0" class="bigField"')+
       '<div class="choices">'+[100,200,300,500].map(n=>B('+'+n,'quickPlus('+n+')')).join('')+'</div>'+
+      F('p','Protein (g)','','number','max="100000" placeholder="Optional · defaults to 0"')+
       destination(x,i<0)
   }else if(review){
     const heading=x.brand&&x.title&&base.n===x.brand+' · '+x.title?x.title:base.n
@@ -325,9 +334,9 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     preview()
   }
   function read(){
-    const y={...x,n:q?'Quick calories':check?'':V('n')||'Unnamed food',u:x.u||'serving',s:q||check?1:+V('s')}
+    const y={...x,n:q?'Quick calories':V('n')||(check?'':'Unnamed food'),u:x.u||'serving',s:q?1:+V('s')}
     for(let k of keys)y[k]=form.querySelector('#'+k)&&V(k)!==''?+V(k):null
-    if(q)y.p=0
+    if(q&&y.p==null)y.p=0
     if(!lib&&!check){y.m=V('m');y.d=V('d')}
     if(y.measures){y.measure=measure;y.u=measureText(x.measures[measure])}
     if(y.src&&keys.some(k=>y[k]!==ref[k]))y.edited=true
@@ -336,12 +345,40 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     return y
   }
   if(customize)$('#extra').dataset.main=mainProtein(x)||''
+  function selectSlot(index){
+    const slots=$('#compareSlots')
+    if(index===options.length){
+      if(options.length===3||!ready(form))return
+      options.push({n:'',c:'',p:'',s:'1'})
+    }
+    active=index
+    for(const k of ['c','p','s','n']){
+      const field=$('#'+k)
+      field.value=options[active][k]
+      field.setCustomValidity('')
+    }
+    $('#n').placeholder='Food '+'ABC'[active]
+    slots.innerHTML=options.map((_,i)=>'<button type="button" aria-pressed="'+(i===active)+'">Food '+'ABC'[i]+'</button>').join('')+
+      (options.length<3?'<button type="button">+ Compare</button>':'')
+    Array.from(slots.children).forEach((btn,i)=>btn.onclick=()=>{selectSlot(i);$('#c').focus()})
+    preview()
+  }
+  function comparison(panel){
+    for(const k of ['c','p','s','n'])options[active][k]=$('#'+k).value
+    const d=date(),g=goalsFor(d),[cal,pro]=total(list(d))
+    panel.innerHTML='<small>CTP · Lower is better</small><div class="alternatives">'+options.map((o,i)=>{
+      const [c,p,s]=[o.c,o.p,o.s].map(v=>decimal(v)===''?NaN:+decimal(v))
+      const valid=[c,p,s].every(v=>v>=0&&v<=100000)&&s>=0.001
+      return '<div class="'+(i===active?'selected':'')+'"><strong>'+esc(o.n.trim()||'Food '+'ABC'[i])+'</strong>'+
+        '<b>'+(valid?ctp(c,p,g):'—')+'</b>'+
+        '<small>'+(valid?exact(c*s)+' kcal · '+exact(p*s)+' g':'—')+'</small>'+
+        '<small>Protein / 100 kcal</small><strong>'+(valid&&c?exact(p*100/c)+' g':'—')+'</strong>'+
+        '<small>Today’s CTP</small><strong>'+(valid?ctp(cal,pro,g)+' → '+ctp(cal+c*s,pro+p*s,g):'—')+'</strong></div>'
+    }).join('')+'</div>'
+  }
   function preview(){
     const y=read(),panel=$('#preview'),known=y.c!=null&&y.p!=null&&y.c>=0&&y.p>=0
-    if(check){
-      panel.innerHTML='<small>Calories per gram of protein</small><b>'+(known?ctp(y.c,y.p):'—')+'</b><small>Lower is better</small>'
-      return
-    }
+    if(check)return comparison(panel)
     if(y.measures)D.querySelectorAll('.adjust button').forEach((btn,i)=>btn.setAttribute('aria-label',(i?'Increase':'Decrease')+' by '+(y.u==='Grams'?'10 grams':'a quarter')))
     if(customize)extraInfo(x,y)
     if(review){
@@ -357,7 +394,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     }
     const others=list(y.d).filter(z=>z!==original&&(!original?.id||z.id!==original.id)),[c,p]=total(others)
     const g=goalsFor(y.d),kc=n=>Math.round(n).toLocaleString('en-US')
-    if(!lib&&i<0){const b=D.querySelector('footer .primary');if(b)b.textContent='Add to '+(y.m||mealTarget())+(y.d===date()?'':' · '+friendly(y.d))}
+    if(!lib&&i<0){const b=D.querySelector('footer .primary');if(b)b.textContent='Add '+(q?exact(y.c)+' kcal ':'')+'to '+(y.m||mealTarget())+(y.d===date()?'':' · '+friendly(y.d))}
     if(lib)panel.innerHTML='<small>'+fmt(y.c*y.s)+' kcal · '+fmt(y.p*y.s)+'g protein · CTP '+ctp(y.c,y.p)+'</small>'
     else{
       const C=c+y.c*y.s,P=p+y.p*y.s,arrow=' <i aria-hidden="true">→</i><span class="sr"> to</span> '
@@ -365,7 +402,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
         '<span><small>CTP</small> '+(others.length&&p?ctp(c,p,g)+arrow:'')+(P?ctp(C,P,g):'—')+'</span>'+
         '<span><small>kcal</small> '+(others.length?kc(c)+arrow:'')+kc(C)+(g.cal?'<small>/'+kc(g.cal)+'</small>':'')+'</span>'+
         '<span><small>protein</small> '+(others.length?fmt(p)+arrow:'')+fmt(P)+'<small>/'+(planFor(y.d).type===2?planFor(y.d).pack:g.goal)+'g</small></span>'+
-        (q?'<span class="note">Counts as 0 g protein</span>':'')
+        (q&&!y.p?'<span class="note">Counts as 0 g protein</span>':'')
     }
     if($('#unitNote'))$('#unitNote').textContent=y.u==='serving'?'':y.u
     const bookmark=$('.bookmark')
@@ -393,7 +430,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
       $('#preview').innerHTML='<small class="error">'+esc(y.s)+' servings is a lot. Tap again to log it anyway.</small>'
       return
     }
-    if(check)return edit({c:y.c,p:y.p,n:''},'manual')
+    if(check)return edit({c:y.c,p:y.p,n:y.n,s:y.s},'manual')
     if(copy||lib){delete y.d;delete y.m}
     if(copy&&S.saved.some(item=>item.n===y.n&&item.s===y.s&&keys.every(k=>item[k]===y[k]))){
       $('.bookmark').classList.add('marked')
@@ -417,7 +454,8 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     if(!lib){day=y.d;targetMeal=null;targetDay=null}
     if(!change(()=>{if(j>=0)store()[j]=y;else store().push(y)},msg))[day,targetMeal]=was
   }
-  preview()
+  if(check){$('#s').min='0.001';selectSlot(0)}
+  else preview()
   if(q||check)$('#c').focus()
 }
 function quickPlus(n){

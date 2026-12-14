@@ -93,7 +93,7 @@ function summaryFor(plan,a){
     second=cell('cal','Calories',fmt(c),k?fmt(Math.abs(k-c))+(c>k?' over':' left'):'kcal eaten',bar(k?c/k:null,k&&c>k),'#b6a5ff')
     if(plan.type===2)line='<div class="goalLine">'+B(icon('settings',16)+'Goal '+plan.pack+'g','planEditor(2)','textButton')+'<small>'+fmt(c)+' kcal eaten</small></div>'
   }
-  const extra=S.extra?'<small class="macroLine">Carbs '+(h==null?'—':fmt(h)+'g')+' · Fat '+(f==null?'—':fmt(f)+'g')+'</small>':''
+  const extra=S.extra?'<small class="macroLine">Carbs '+(h==null?'incomplete':fmt(h)+'g')+' · Fat '+(f==null?'incomplete':fmt(f)+'g')+'</small>':''
   return '<div class="sumHead">'+B(icon(['target','bolt','add'][plan.type]||'target',15)+modes[plan.type]+icon('next',14),'dayTypes()','dayChip')+extra+'</div>'+
     '<div class="summary'+(a.length?'':' quiet')+'">'+protein+second+ratio+'</div>'+line
 }
