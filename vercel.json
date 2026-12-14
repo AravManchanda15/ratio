@@ -31,7 +31,50 @@
       "includeFiles": "dist/{foods.json,branded.json,menus.js,proteins.js,extras.js,foodwords.js,search.js,foodindex.js,database.js,dish.js}",
       "memory": 1024,
       "maxDuration": 30
+    },
+    "api/mcp.js": {
+      "includeFiles": "dist/{foods.json,branded.json,menus.js,proteins.js,extras.js,foodwords.js,search.js,foodindex.js,database.js,dish.js}",
+      "memory": 1024,
+      "maxDuration": 60
     }
   },
-  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund"
+  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
+  "rewrites": [
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api/oauth?op=prm"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/:path*",
+      "destination": "/api/oauth?op=prm"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/oauth?op=meta"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/:path*",
+      "destination": "/api/oauth?op=meta"
+    },
+    {
+      "source": "/.well-known/openid-configuration",
+      "destination": "/api/oauth?op=meta"
+    },
+    {
+      "source": "/oauth/register",
+      "destination": "/api/oauth?op=register"
+    },
+    {
+      "source": "/oauth/authorize",
+      "destination": "/api/oauth?op=authorize"
+    },
+    {
+      "source": "/oauth/token",
+      "destination": "/api/oauth?op=token"
+    },
+    {
+      "source": "/oauth/revoke",
+      "destination": "/api/oauth?op=revoke"
+    }
+  ]
 }

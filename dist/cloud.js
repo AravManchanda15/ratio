@@ -5,6 +5,20 @@ const diaryCloud=(()=>{
  const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
  // Whole dishes travel: base, extra, ingredient lines and sources (dist/dish.js).
  const row=x=>ratioDish.wire(x)
+ // Read-only copy of dated goals and day plans for the MCP connector's progress.
+ const num=v=>Number.isFinite(+v)&&v!==null&&v!==''&&+v>=0&&+v<=1e5?+v:null
+ function goalsCopy(){
+   const goalLog=(S.goalLog||[]).filter(g=>/^\d{4}-\d{2}-\d{2}$/.test(g.from)).slice(-500).map(g=>({from:g.from,goal:num(g.goal),cal:num(g.cal),low:num(g.low),high:num(g.high)}))
+   const plans={}
+   for(const [d,v] of Object.entries(S.plans||{}).slice(-3000)){
+     if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!v||typeof v!=='object')continue
+     const p={}
+     if(v.type===0||v.type===1)p.type=v.type
+     for(const k of ['burn','gap','proteinGoal'])if(num(v[k])!=null)p[k]=num(v[k])
+     plans[d]=p
+   }
+   return {goalLog,plans}
+ }
  function identify(log,legacy=false){
    const ids=new Set()
    for(const x of log){
@@ -99,7 +113,8 @@ const diaryCloud=(()=>{
        return
      }
      const log=result.map(row)
-     const remote=same(log,current.log.map(row))?current:await call('PUT',{version:current.version,log})
+     const goals=goalsCopy()
+     const remote=same(log,current.log.map(row))&&same(goals,session.goals)?current:await call('PUT',{version:current.version,log,goals})
      if(!canApply()||before!==JSON.stringify(S.log)){queue();return}
      // The server recomputes dish totals. Adopt its copy so the next sync sees no change.
      const stored=index(remote.log)
@@ -116,7 +131,7 @@ const diaryCloud=(()=>{
        $('aside').textContent=''
        if(page===0||page===2)render()
      }
-     store({device:session.device,base:remote.log,version:remote.version,last:Date.now()})
+     store({device:session.device,base:remote.log,version:remote.version,last:Date.now(),goals})
      review=null
      if($('#cloudConflict'))$('#cloudConflict').replaceChildren()
      notify()
@@ -142,10 +157,11 @@ const diaryCloud=(()=>{
       '<p>Nutrition, portions, ingredient lines, food names, sources and dates sync through private Vercel storage. Weight, settings, saved foods and watch data remain local. Keep a backup. Reconnecting replaces the previous device connection.</p>'+
       '<label>Single-use pairing code<input id="cloudCode" type="password" autocomplete="off" autocapitalize="off" placeholder="Paste code"></label>':
       '<p>Food log changes sync when you open Ratio, return online or save. Keep logging offline on this device. Whole dishes sync with their ingredient lines.</p>'+
-      '<div id="cloudConflict"></div><button class="wide" id="cloudRepair">Use a new pairing code</button><button class="wide" id="cloudOff">Disconnect this device</button><p>Disconnecting stops sync. Both copies remain.</p>')+
+      '<div id="cloudConflict"></div><h3>Connected AI apps</h3><div id="cloudGrants"><p>Checking…</p></div><button class="wide" id="cloudRepair">Use a new pairing code</button><button class="wide" id="cloudOff">Disconnect this device</button><p>Disconnecting stops sync. Both copies remain.</p>')+
      '</div>', '<button class="primary wide" id="cloudAction">'+(pair?'Connect and sync food log':'Sync now')+'</button>')
    if(!pair){
      showConflicts()
+     grants()
      $('#cloudRepair').onclick=()=>open(true)
      $('#cloudOff').onclick=async e=>{
        if(busy)return
@@ -177,6 +193,23 @@ const diaryCloud=(()=>{
      finally{busy=false}
      await sync()
    }
+ }
+ // MCP connectors (Claude custom connector) authorized with the owner key.
+ async function grants(post){
+   const box=$('#cloudGrants')
+   if(!box||!session)return
+   try{
+     const headers={'Content-Type':'application/json',Authorization:'Bearer '+session.device}
+     const res=await fetch('/api/oauth?op=grants',{method:post?'POST':'GET',headers,body:post&&JSON.stringify(post),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(16000)})
+     if(!res.ok)throw Error()
+     const {grants:list}=await res.json()
+     if(!box.isConnected)return
+     box.innerHTML=list.length?list.map(g=>'<p>'+esc(g.name)+' · connected '+esc(new Date(g.created).toLocaleDateString())+(g.lastUsed?' · used '+esc(new Date(g.lastUsed).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+
+       '<br><button class="wide" data-revoke="'+esc(g.client_id)+'">Revoke '+esc(g.name)+'</button></p>').join('')+(list.length>1?'<button class="wide" id="revokeAll">Revoke all</button>':''):
+       '<p>None. Add https://ratioapp-lemon.vercel.app/api/mcp as a custom connector in Claude, then sign in with your owner key.</p>'
+     for(const b of box.querySelectorAll('[data-revoke]'))b.onclick=()=>grants({client_id:b.dataset.revoke})
+     if($('#revokeAll'))$('#revokeAll').onclick=()=>grants({all:true})
+   }catch{if(box.isConnected)box.innerHTML='<p>Could not load connected apps.</p>'}
  }
  function start(){
    const badge=document.createElement('button')
