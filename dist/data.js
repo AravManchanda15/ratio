@@ -66,11 +66,13 @@ function migrate(stored){
   if(!stored||typeof stored!=='object'||Array.isArray(stored))throw Error('Not a diary')
   if(stored.log!=null&&!Array.isArray(stored.log))throw Error('Log is not a list')
   const out={...stored},lost=Array.isArray(stored.lost)?stored.lost.slice():[]
+  out.dayMarks=Object.fromEntries(Object.entries(stored.dayMarks||{}).filter(([d,v])=>isDay(d)&&['skip','complete'].includes(v)))
   out.log=[]
   for(const [i,x] of (stored.log||[]).entries()){
     if(!x||typeof x!=='object'||!isDay(x.d)){if(x!=null)lost.push(x);continue}
     const y=cleanFood(x)
     y.m=mealName(x.m)
+    if(y.d>date()||Number.isFinite(y.t)&&y.t>0&&y.t<+new Date(y.d+'T00:00:00'))y.planned=true
     if(typeof y.id!=='string'||!y.id)y.id=hashId('e',i,x)
     out.log.push(y)
   }
@@ -157,6 +159,10 @@ function prepare(){
   for(const [list,p] of [[S.log,'e'],[S.saved,'s']])for(const x of list){
     if(p==='e')slim(x)
     if(typeof x.id!=='string'||x.id[0]!==p||ids.has(x.id)){x.id=uid(p);if(p==='e')x.t=Date.now()}
+    if(p==='e'){
+      if(x.d>date())x.planned=true
+      if(S.dayMarks?.[x.d]==='skip')delete S.dayMarks[x.d]
+    }
     ids.add(x.id)
   }
   S.v=VERSION

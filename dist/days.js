@@ -82,7 +82,7 @@ function summaryFor(plan,a){
   if(plan.type===1){
     // Today's intake is partial, so show what's left and the deficit you're on pace
     // for. Burn minus eaten is only an actual deficit for a finished (past) day.
-    const target=plan.burn-plan.gap,left=target-c,when=day<date()?-1:day>date()?1:0
+    const target=plan.burn-plan.gap,left=target-c,when=day>date()?1:day<date()||S.dayMarks?.[day]==='complete'?-1:0
     second=cell('cal',c>target?'Over target':'Left to target',fmt(Math.abs(left)),fmt(c)+' / '+fmt(target)+' kcal',bar(c/target,c>target),'#b6a5ff')
     const deficit=plan.burn-Math.max(c,when?c:target)
     const note=when<0?(a.length?(deficit<0?'Surplus '+fmt(-deficit):'Deficit '+fmt(deficit))+' kcal':'Nothing logged'):
@@ -101,7 +101,7 @@ function dayLabel(d,c){
   const plan=planFor(d)
   if(!plan.type)return ''
   const delta=plan.burn-c,target=plan.burn-plan.gap
-  return '<small>'+modes[plan.type]+(plan.type===1&&list(d).length?(d===date()?' · '+fmt(Math.abs(target-c))+' kcal '+(c>target?'over target':'to target'):' · '+fmt(Math.abs(delta))+' kcal '+(delta<0?'surplus':'deficit')):plan.type===2?' · Goal '+plan.pack+'g':'')+'</small>'
+  return '<small>'+modes[plan.type]+(plan.type===1&&list(d).length?(d===date()&&S.dayMarks?.[d]!=='complete'?' · '+fmt(Math.abs(target-c))+' kcal '+(c>target?'over target':'to target'):' · '+fmt(Math.abs(delta))+' kcal '+(delta<0?'surplus':'deficit')):plan.type===2?' · Goal '+plan.pack+'g':'')+'</small>'
 }
 
 // Optional one-time setup via a URL fragment. Remove it before any navigation.

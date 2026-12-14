@@ -488,3 +488,11 @@ main .setting summary{min-height:52px;font-size:15px}
 .notifyDays [aria-pressed=true]{background:#95f5ca20;color:var(--a)}
 #notifyStatus{color:var(--a)}
 #reminder{position:sticky;top:env(safe-area-inset-top);background:#20302d;display:flex;align-items:center;justify-content:space-between;padding:2px 6px 2px 12px;border:1px solid var(--line);border-radius:16px;z-index:3}
+
+.dayActions,.weeklyRecap header{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.dayActions{padding:0 4px}
+.dayActions strong{color:var(--ink);font-size:14px}
+.dayActions button{font-size:13px;min-height:44px}
+.weeklyRecap{padding:14px 16px;background:var(--card);border-radius:18px;margin:0 0 12px}
+.weeklyRecap>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.weeklyRecap>div strong{display:block;font-size:16px;margin-top:2px}

@@ -85,7 +85,7 @@ function home(){
   }).join('')
   const empty=!a.length?'<div class="emptyDay"><p><strong>Nothing logged '+(day===date()?'yet':'for '+longDay(day))+'</strong>Tap ＋ on a meal or the Log button.</p>'+
     (yesterday.length?B(icon('copy',18)+'Copy yesterday · '+yesterday.length+(yesterday.length===1?' item':' items'),'copyYesterday()','copyDay'):'')+'</div>':''
-  return '<div class="dayside">'+dateStrip()+'<section class="dashboard" aria-label="Day summary">'+summaryFor(plan,a)+'</section></div>'+
+  return '<div class="dayside">'+dateStrip()+'<section class="dashboard" aria-label="Day summary">'+summaryFor(plan,a)+'</section>'+dayActions(a)+weeklyRecap()+'</div>'+
     '<div class="logside"><header class="listhead"><h2>Meal log</h2>'+B(icon('copy',17)+'Copy / Move','transfer()','textButton batchOpen')+'</header>'+empty+'<section class="groups">'+mealsHTML+'</section></div>'
 }
 // A day is incomplete when it is today or has fewer than two meals logged. Averages
@@ -93,7 +93,7 @@ function home(){
 function dayStats(d){
   const entries=list(d),t=total(entries),g=goalsFor(d),plan=planFor(d)
   const goal=plan.type===2?plan.pack:g.goal
-  const partial=entries.length>0&&(d===date()||new Set(entries.map(x=>x.m)).size<2)
+  const partial=entries.length>0&&(entries.some(x=>x.planned)||S.dayMarks?.[d]!=='complete'&&(d===date()||new Set(entries.map(x=>x.m)).size<2))
   return {d,entries,t,g,goal,partial,hit:entries.length>0&&t[1]>=goal}
 }
 function trends(){
@@ -114,8 +114,7 @@ function trends(){
   const unit=metric===0?' kcal':metric===4?'':'g'
   const average=metric===4?(p?ctp(c,p,now):'—'):values.length?fmt(values.reduce((a,b)=>a+b,0)/values.length)+unit:'—'
   const hits=logged.filter(x=>x.hit).length
-  let streak=0
-  for(const x of series){if(x.entries.length)streak++;else if(x.d!==date())break}
+  const streak=loggingStreak(S,date())
   const ordered=series.slice().reverse()
   const bars=ordered.map(({d,value,entries,partial,hit})=>{
     const state=!entries.length?'none':partial?'partial':'full'
@@ -163,7 +162,7 @@ function settings(){
     section('data','Backup & export','<p>Your diary stays in this browser only. Clearing site data removes it, so back up now and then.'+(S.backedUp?' Last backup '+friendly(S.backedUp)+'.':'')+'</p>'+B(icon('data')+'Back up everything','backup()','wide')+B('Transfer Ratio','migration.open()','wide')+B('Restore a backup','restore()','wide')+B('Export CSV for spreadsheets','csv()','wide'))+
     section('info','About Ratio','<p>CTP is calories divided by protein in grams. Lower is better. Unknown carbs or fat leave totals blank.</p><p>Menus are US snapshots. Archive foods and extra protein portions are estimates. No automatic device sync, AI, label scans or live recipe lookup.</p>')
 }
-const driveFiles=['bank.js','perks.js','fixtures.js','franchise.js','drive.js']
+const driveFiles=['bank.js','fixtures.js','franchise.js','drive.js']
 let driveLoading=false
 async function openDrive(){
   if(driveLoading)return
