@@ -488,3 +488,11 @@ main .setting summary{min-height:52px;font-size:15px}
 .notifyDays [aria-pressed=true]{background:#95f5ca20;color:var(--a)}
 #notifyStatus{color:var(--a)}
 #reminder{position:sticky;top:env(safe-area-inset-top);background:#20302d;display:flex;align-items:center;justify-content:space-between;padding:2px 6px 2px 12px;border:1px solid var(--line);border-radius:16px;z-index:3}
+.weightRow{background:transparent;display:flex;justify-content:space-between;width:100%;min-height:48px;padding:0;margin-top:8px}
+.weightRow span:last-child{display:flex;align-items:center;gap:6px;color:var(--a)}
+.weightPanel{background:var(--card);border-radius:20px;margin-top:16px;padding:6px 16px 14px}
+.weightPanel .weightRow{margin:0}
+.weightPanel strong{display:block;font:700 25px var(--heading);margin-top:4px}
+.weightPanel p{margin:12px 0 4px;font-size:14px}
+.weightPanel .applyBurn{margin-top:10px}
+.weightPlot{width:100%;color:var(--a);display:block;margin-top:12px}

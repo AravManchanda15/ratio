@@ -38,7 +38,7 @@ document.addEventListener('keydown',e=>{
   const target=form.dataset.enter&&document.querySelector(form.dataset.enter)
   if(target)target.click();else e.target.blur()
 })
-let S={log:[],saved:[],goal:130,cal:null,low:10,high:15,groups:true,bars:true,motion:true,extra:false,review:false,accent:'#95f5ca'},day=date(),page=0,pool=[],prev,timer,span=7,metric=1
+let S=defaults(),day=date(),page=0,pool=[],prev,timer,span=7,metric=1
 let lastRead=null, blocked=false, dirty=false, lastDay=date()
 // Storage format. v2 adds entry ids (id, t), slim entry snapshots and goal history.
 // Older shapes are migrated on load; nothing is dropped except values that cannot be numbers.
@@ -80,6 +80,8 @@ function migrate(stored){
     return y
   })
   if(lost.length)out.lost=lost;else delete out.lost
+  out.weights=Object.fromEntries(Object.entries(out.weights||{}).filter(([d,v])=>isDay(d)&&Number.isFinite(v)&&v>0))
+  out.weightUnit=out.weightUnit==='kg'?'kg':'lb'
   out.goalLog=goalHistory(out)
   if(out.plans!=null&&(typeof out.plans!=='object'||Array.isArray(out.plans)))out.plans={}
   for(const k of ['goal','low','high'])if(!(+out[k]>0))delete out[k]
@@ -168,11 +170,11 @@ function merge(base,mine,theirs){
   let conflicts=0
   for(const k of new Set([...Object.keys(mine),...Object.keys(base)])){
     if(k==='log'||k==='saved')continue
-    if(k==='plans'&&mine.plans&&typeof mine.plans==='object'){
-      const plans={...(theirs.plans||{})}
-      for(const d of new Set([...Object.keys(mine.plans),...Object.keys(base.plans||{})]))
-        if(!same(mine.plans[d],base.plans?.[d])){if(mine.plans[d]===undefined)delete plans[d];else plans[d]=mine.plans[d]}
-      out.plans=plans
+    if((k==='plans'||k==='weights')&&mine[k]&&typeof mine[k]==='object'){
+      const plans={...(theirs[k]||{})}
+      for(const d of new Set([...Object.keys(mine[k]),...Object.keys(base[k]||{})]))
+        if(!same(mine[k][d],base[k]?.[d])){if(mine[k][d]===undefined)delete plans[d];else plans[d]=mine[k][d]}
+      out[k]=plans
     }else if(!same(mine[k],base[k])){if(mine[k]===undefined)delete out[k];else out[k]=mine[k]}
   }
   for(const k of ['log','saved']){
@@ -260,7 +262,7 @@ function absorb(current){
   return true
 }
 function defaults(){
-  return {log:[],saved:[],goal:130,cal:null,low:10,high:15,groups:true,bars:true,motion:true,extra:false,review:false,accent:'#95f5ca'}
+  return {weights:{},weightUnit:'lb',log:[],saved:[],goal:130,cal:null,low:10,high:15,groups:true,bars:true,motion:true,extra:false,review:false,accent:'#95f5ca'}
 }
 const quotaError=e=>e&&(e.name==='QuotaExceededError'||e.code===22||e.code===1014||/quota/i.test(e.message||''))
 let storageNote=''

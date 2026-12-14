@@ -15,7 +15,7 @@ function selectMode(type){
 }
 function planEditor(type){
   const plan=planFor(day),cut=type===1
-  const fields=cut?calculator()+F('burn','Daily burn (kcal) · editable',plan.burn??S.cutDefaults?.burn,'number','required')+
+  const fields=cut?calculator()+F('burn','Daily burn (kcal) · editable',plan.burn??S.cutDefaults?.burn??S.adaptiveBurn,'number','required')+
     F('gap','Target deficit (kcal)',plan.gap??S.cutDefaults?.gap,'number','required'):
     F('pack','Protein target (g)',plan.pack??S.packGoal??goalsFor(day).goal,'number','required')
   sheet(modes[type]+' · '+friendly(day),'<form id="planForm" onsubmit="return false" data-enter="#applyPlan">'+
