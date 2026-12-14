@@ -76,7 +76,7 @@ function home(){
   }).join('')
   return dateStrip()+modeSwitch(plan.type)+'<section class="dashboard">'+summaryFor(plan,a,protein,ratio,calories)+
     (S.extra?'<div class="minor"><span>Carbs &nbsp; '+(h==null?'':fmt(h)+'g')+'</span><span>Fat &nbsp; '+(f==null?'':fmt(f)+'g')+'</span></div>':'')+
-    '</section><div class="grid shortcuts">'+B(icon('bolt',18)+'Quick calories','targetMeal=null;quick()')+B(icon('save',18)+'Saved foods','targetMeal=null;library()')+
+    '</section>'+watchSummary()+'<div class="grid shortcuts">'+B(icon('bolt',18)+'Quick calories','targetMeal=null;quick()')+B(icon('save',18)+'Saved foods','targetMeal=null;library()')+
     '</div><header class="listhead"><h2>Meal log</h2>'+B(icon('copy',17)+'Copy / Move','transfer()','textButton batchOpen')+B(icon('search',18)+'Find food','targetMeal=null;startSearch()','textButton')+'</header><section class="groups">'+mealsHTML+'</section>'
 }
 function trends(){
@@ -120,6 +120,7 @@ function settings(){
     '</div><p id="warning">CTP above the yellow cutoff appears in red.</p><button class="primary wide">Apply goals</button></form>')+
     section('calendar','Day targets', '<p>Choose a target for '+friendly(day)+'. Change day types from your diary.</p>'+B('Cut · burn and deficit','planEditor(1)','wide')+B('Protein Pack · protein target','planEditor(2)','wide'))+
     section('clock','Notifications',reminderSettings())+
+    section('watch','Watch activity',watchSettings())+
     section('search','Food search',toggle('directOnly','Hide related foods')+'<p>By default, see similar dishes from other restaurants and USDA foods alongside direct matches.</p><label>Restaurant sort order<select id="menuOrder" onchange="S.menuOrder=this.selectedIndex;sortBy=S.menuOrder;save()">'+sorts.map((name,i)=>'<option '+(i===(S.menuOrder||0)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>')+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+
       B('Manage saved foods','targetMeal=null;library()','wide')+B('Edit past days','go(2)','wide'))+
@@ -176,3 +177,5 @@ function logLunch(){
 if(location.hash==='#lunch'){history.replaceState(null,'',location.pathname);logLunch()}
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='lunch')logLunch()})
 lunchAlerts.sync()
+
+if(location.hash==='#watch'){history.replaceState(null,'',location.pathname);watchImport()}

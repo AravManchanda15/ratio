@@ -247,3 +247,7 @@ dialog textarea{width:100%;padding:12px;border:1px solid var(--line);border-radi
 .notifyDays [aria-pressed=true]{background:#95f5ca20;color:var(--a)}
 #notifyStatus{color:var(--a)}
 #reminder{position:sticky;top:env(safe-area-inset-top);background:#20302d;display:flex;align-items:center;justify-content:space-between;padding:2px 6px 2px 12px;border:1px solid var(--line);border-radius:16px;z-index:3}
+.watchCard{padding:13px 14px;background:var(--card);border-radius:16px;margin:10px 0;overflow-wrap:anywhere}
+.watchCard summary{color:var(--a);font-size:14px}
+#watchSource{width:100%;margin-top:6px}
+#watchConfirm:disabled,#pushLunch:disabled{opacity:.55}
