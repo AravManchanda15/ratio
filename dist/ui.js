@@ -86,7 +86,7 @@ function home(){
   const empty=!a.length?'<div class="emptyDay"><p><strong>Nothing logged '+(day===date()?'yet':'for '+longDay(day))+'</strong>Tap ＋ on a meal or the Log button.</p>'+
     (yesterday.length?B(icon('copy',18)+'Copy yesterday · '+yesterday.length+(yesterday.length===1?' item':' items'),'copyYesterday()','copyDay'):'')+'</div>':''
   return '<div class="dayside">'+dateStrip()+'<section class="dashboard" aria-label="Day summary">'+summaryFor(plan,a)+'</section></div>'+
-    '<div class="logside"><header class="listhead"><h2>Meal log</h2>'+B(icon('copy',17)+'Copy / Move','transfer()','textButton batchOpen')+'</header>'+empty+'<section class="groups">'+mealsHTML+'</section></div>'
+    '<div class="logside"><header class="listhead"><h2>Meal log</h2>'+B(icon('copy',17)+'Copy / Move','transfer()','textButton batchOpen')+'</header>'+empty+'<section class="groups">'+mealsHTML+'</section>'+provenanceFooter(a)+'</div>'
 }
 // A day is incomplete when it is today or has fewer than two meals logged. Averages
 // leave incomplete days out and say so.

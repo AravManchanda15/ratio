@@ -76,6 +76,14 @@ function migrate(stored){
   }
   out.saved=(Array.isArray(stored.saved)?stored.saved:[]).filter(x=>x&&typeof x==='object').map((x,i)=>{
     const y=cleanFood(x)
+    if(y.type==='meal'&&Array.isArray(y.items)){
+      y.items=y.items.filter(item=>item&&typeof item==='object').map(cleanFood)
+      if(y.items.length){
+        y.u='meal'
+        const sums=total(y.items)
+        keys.forEach((k,j)=>{y[k]=sums[j]})
+      }
+    }
     if(typeof y.id!=='string'||!y.id)y.id=hashId('s',i,x)
     return y
   })

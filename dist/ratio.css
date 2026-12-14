@@ -59,6 +59,10 @@ nav .fab span{position:absolute;clip-path:inset(100%);width:1px;height:1px}
 .mealName small,.name small,.dayRow small{font-family:"DM Sans",sans-serif;display:block;font-weight:450;margin-top:4px}
 .glyph{color:#f5bb82;background:#f7b86213;border-radius:15px}.tint1{color:#f4d677;background:#fade7711}.tint2{color:#b8a8fc;background:#af9bff19}.tint3{color:var(--a);background:#95f5ca10}
 .groupTop .circle{background:#ffffff08;color:#d9dfdf}
+.plateTitle,.plateItems strong{overflow-wrap:anywhere}
+.plateItems .row{padding:14px 0}
+.plateItems small{display:block;margin-top:3px}
+.plateItems .row>small{flex-shrink:0}
 .row{padding:2px 0}.name{flex:1;background:none;text-align:left;align-items:stretch;flex-direction:column;gap:0;overflow-wrap:anywhere;padding:13px 0}.name strong{font-size:15px}
 .rowRatio{font-size:14px;font-weight:620}
 aside:not(:empty){position:fixed;bottom:calc(91px + env(safe-area-inset-bottom));z-index:6;left:50%;transform:translateX(-50%);border-radius:18px;box-shadow:0 10px 22px #0005;background:#31383a;border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;width:min(90vw,420px);padding:3px 9px 3px 18px;font-weight:550}
@@ -488,3 +492,5 @@ main .setting summary{min-height:52px;font-size:15px}
 .notifyDays [aria-pressed=true]{background:#95f5ca20;color:var(--a)}
 #notifyStatus{color:var(--a)}
 #reminder{position:sticky;top:env(safe-area-inset-top);background:#20302d;display:flex;align-items:center;justify-content:space-between;padding:2px 6px 2px 12px;border:1px solid var(--line);border-radius:16px;z-index:3}
+.origin{display:inline-block;font-size:11px;line-height:1.5;padding:1px 6px;border:1px solid var(--line);border-radius:6px;margin-left:3px;color:#bdc7cb}
+.estimateCount{font-size:13px;text-align:center;margin:16px auto}
