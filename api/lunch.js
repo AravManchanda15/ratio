@@ -1,7 +1,9 @@
-const {hash,read,write,schedule,notify,remove}=require('../lib/delivery')
 const {randomUUID}=require('node:crypto')
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
+ let deps
+ try{deps=require('../lib/delivery')}catch(e){return res.status(503).json({ok:false,issue:e.code==='MODULE_NOT_FOUND'?'dependencies':'startup'})}
+ const {hash,read,write,schedule,notify,remove}=deps
  const fail=code=>res.status(code).json({ok:false})
  if(!process.env.PUSH_PUBLIC||!process.env.PUSH_PRIVATE||!process.env.BLOB_READ_WRITE_TOKEN)return fail(503)
  if(req.method==='GET')return res.json({key:process.env.PUSH_PUBLIC})
