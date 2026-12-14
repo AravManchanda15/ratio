@@ -41,6 +41,8 @@ async function signIn(s){
   const page=await s.o('/api/oauth?op=authorize&'+new URLSearchParams(q))
   assert.equal(page.statusCode,200)
   assert.match(page.body,/Owner key/)
+  // The form posts to Ratio, then redirects to Claude: form-action must allow that origin.
+  assert.match(page.headers['content-security-policy'],/form-action 'self' https:\/\/claude\.ai;/)
   assert.doesNotMatch(page.body,new RegExp(owner))
   assert.equal((await s.o('/api/oauth?op=authorize',{method:'POST',body:{...q,owner_key:'c'.repeat(64)}})).statusCode,401)
   const ok=await s.o('/api/oauth?op=authorize',{method:'POST',body:{...q,owner_key:owner}})
