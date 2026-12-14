@@ -30,6 +30,7 @@ function render(){
   if($('#period'))$('#period').setAttribute('aria-label','Trend period')
   document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('primary'))))
   if(page===1)find()
+  remind()
 }
 function shiftDay(delta){
   let d=new Date(day+'T12:00:00')
@@ -117,6 +118,7 @@ function settings(){
     ['goal','cal','low','high'].map((k,i)=>F(k,['Protein goal (g)','Calorie goal','Green through','Yellow through'][i],S[k],'number',i===1?'placeholder="Optional"':'required')).join('')+
     '</div><p id="warning">CTP above the yellow cutoff appears in red.</p><button class="primary wide">Apply goals</button></form>')+
     section('calendar','Day targets', '<p>Choose a target for '+friendly(day)+'. Change day types from your diary.</p>'+B('Cut · burn and deficit','planEditor(1)','wide')+B('Protein Pack · protein target','planEditor(2)','wide'))+
+    section('clock','Notifications',reminderSettings())+
     section('search','Food search',toggle('directOnly','Hide related foods')+'<p>By default, see similar dishes from other restaurants and USDA foods alongside direct matches.</p><label>Restaurant sort order<select id="menuOrder" onchange="S.menuOrder=this.selectedIndex;sortBy=S.menuOrder;save()">'+sorts.map((name,i)=>'<option '+(i===(S.menuOrder||0)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>')+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+
       B('Manage saved foods','targetMeal=null;library()','wide')+B('Edit past days','go(2)','wide'))+
@@ -153,5 +155,12 @@ async function openDrive(){
   }finally{driveLoading=false}
 }
 if(['#drive','#franchise'].includes(location.hash))page=4
+if(location.hash==='#notifications')page=3
 render()
+if(location.hash==='#notifications'){
+ const panel=$('#reminderSettings').closest('details')
+ panel.open=true
+ panel.scrollIntoView?.()
+ history.replaceState(null,'',location.pathname+location.search)
+}
 startSetup()
