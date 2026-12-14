@@ -38,7 +38,7 @@ document.addEventListener('keydown',e=>{
   const target=form.dataset.enter&&document.querySelector(form.dataset.enter)
   if(target)target.click();else e.target.blur()
 })
-let S={log:[],saved:[],goal:130,cal:null,low:10,high:15,groups:true,bars:true,motion:true,extra:false,review:false,accent:'#95f5ca'},day=date(),page=0,pool=[],prev,timer,span=7,metric=1
+let S=defaults(),day=date(),page=0,pool=[],prev,timer,span=7,metric=1
 let lastRead=null, blocked=false, dirty=false, lastDay=date()
 // Storage format. v2 adds entry ids (id, t), slim entry snapshots and goal history.
 // Older shapes are migrated on load; nothing is dropped except values that cannot be numbers.
@@ -66,27 +66,52 @@ function migrate(stored){
   if(!stored||typeof stored!=='object'||Array.isArray(stored))throw Error('Not a diary')
   if(stored.log!=null&&!Array.isArray(stored.log))throw Error('Log is not a list')
   const out={...stored},lost=Array.isArray(stored.lost)?stored.lost.slice():[]
+  out.dayMarks=Object.fromEntries(Object.entries(stored.dayMarks||{}).filter(([d,v])=>isDay(d)&&['skip','complete'].includes(v)))
   out.log=[]
   for(const [i,x] of (stored.log||[]).entries()){
     if(!x||typeof x!=='object'||!isDay(x.d)){if(x!=null)lost.push(x);continue}
     const y=cleanFood(x)
     y.m=mealName(x.m)
+    if(y.d>date()||Number.isFinite(y.t)&&y.t>0&&y.t<+new Date(y.d+'T00:00:00'))y.planned=true
     if(typeof y.id!=='string'||!y.id)y.id=hashId('e',i,x)
     out.log.push(y)
   }
   out.saved=(Array.isArray(stored.saved)?stored.saved:[]).filter(x=>x&&typeof x==='object').map((x,i)=>{
     const y=cleanFood(x)
+    if(y.type==='meal'&&Array.isArray(y.items)){
+      y.items=y.items.filter(item=>item&&typeof item==='object').map(cleanFood)
+      if(y.items.length){
+        y.u='meal'
+        const sums=total(y.items)
+        keys.forEach((k,j)=>{y[k]=sums[j]})
+      }
+    }
     if(typeof y.id!=='string'||!y.id)y.id=hashId('s',i,x)
     return y
   })
   if(lost.length)out.lost=lost;else delete out.lost
+  out.weights=Object.fromEntries(Object.entries(out.weights||{}).filter(([d,v])=>isDay(d)&&Number.isFinite(v)&&v>0))
+  out.weightUnit=out.weightUnit==='kg'?'kg':'lb'
   out.goalLog=goalHistory(out)
   if(out.plans!=null&&(typeof out.plans!=='object'||Array.isArray(out.plans)))out.plans={}
+  if(out.plans){
+    out.plans={...out.plans}
+    for(const [d,old] of Object.entries(out.plans)){
+      if(!old||typeof old!=='object')continue
+      // Legacy plans can still have a dormant pack value after a switch to Cut.
+      const {pack,proteinGoal,...plan}=old
+      const goal=numOrNull(proteinGoal)??(old.type===2?numOrNull(pack)??numOrNull(out.packGoal):null)
+      if(old.type===2)plan.type=0
+      if(goal>0)plan.proteinGoal=goal
+      out.plans[d]=plan
+    }
+  }
+  delete out.packGoal
   for(const k of ['goal','low','high'])if(!(+out[k]>0))delete out[k]
   if(out.cal!=null&&!(+out.cal>0))out.cal=null
   return out
 }
-// Goals are dated like Cut and Pack plans: a change applies from today on and past
+// Goals are dated like Cut plans: a change applies from today on and past
 // days keep the goals they had. S.goal, S.cal, S.low and S.high mirror the latest
 // entry so older readers (perks.js) keep working.
 const goalFields=['goal','cal','low','high']
@@ -96,7 +121,13 @@ function goalHistory(s){
   if(!list.length)list.push(pick({from:'0000-01-01',goal:s.goal,cal:s.cal,low:s.low,high:s.high}))
   return list.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0)
 }
+// A plan overrides the dated defaults for one date only.
 function goalsFor(d){
+  const g=baseGoalsFor(d),plan=S.plans?.[d]
+  if(!plan)return g
+  return {...g,goal:plan.proteinGoal??g.goal,cal:plan.type===1?plan.burn-plan.gap:g.cal}
+}
+function baseGoalsFor(d){
   const list=S.goalLog
   if(!Array.isArray(list)||!list.length)return {goal:S.goal,cal:S.cal,low:S.low,high:S.high}
   let g=list[0]
@@ -107,7 +138,7 @@ function setGoals(values,from=date()){
   S.goalLog=goalHistory(S).filter(g=>g.from!==from)
   S.goalLog.push({from,...values})
   S.goalLog.sort((a,b)=>a.from<b.from?-1:1)
-  const g=goalsFor('9999-12-31')
+  const g=baseGoalsFor('9999-12-31')
   for(const k of goalFields)S[k]=g[k]
 }
 // Entry snapshots keep exact nutrition, servings, source label and extras. Bulky
@@ -157,6 +188,10 @@ function prepare(){
   for(const [list,p] of [[S.log,'e'],[S.saved,'s']])for(const x of list){
     if(p==='e')slim(x)
     if(typeof x.id!=='string'||x.id[0]!==p||ids.has(x.id)){x.id=uid(p);if(p==='e')x.t=Date.now()}
+    if(p==='e'){
+      if(x.d>date())x.planned=true
+      if(S.dayMarks?.[x.d]==='skip')delete S.dayMarks[x.d]
+    }
     ids.add(x.id)
   }
   S.v=VERSION
@@ -168,11 +203,11 @@ function merge(base,mine,theirs){
   let conflicts=0
   for(const k of new Set([...Object.keys(mine),...Object.keys(base)])){
     if(k==='log'||k==='saved')continue
-    if(k==='plans'&&mine.plans&&typeof mine.plans==='object'){
-      const plans={...(theirs.plans||{})}
-      for(const d of new Set([...Object.keys(mine.plans),...Object.keys(base.plans||{})]))
-        if(!same(mine.plans[d],base.plans?.[d])){if(mine.plans[d]===undefined)delete plans[d];else plans[d]=mine.plans[d]}
-      out.plans=plans
+    if(['plans','weights','activity','dayMarks'].includes(k)&&mine[k]&&typeof mine[k]==='object'){
+      const plans={...(theirs[k]||{})}
+      for(const d of new Set([...Object.keys(mine[k]),...Object.keys(base[k]||{})]))
+        if(!same(mine[k][d],base[k]?.[d])){if(mine[k][d]===undefined)delete plans[d];else plans[d]=mine[k][d]}
+      out[k]=plans
     }else if(!same(mine[k],base[k])){if(mine[k]===undefined)delete out[k];else out[k]=mine[k]}
   }
   for(const k of ['log','saved']){
@@ -260,7 +295,7 @@ function absorb(current){
   return true
 }
 function defaults(){
-  return {log:[],saved:[],goal:130,cal:null,low:10,high:15,groups:true,bars:true,motion:true,extra:false,review:false,accent:'#95f5ca'}
+  return {weights:{},weightUnit:'lb',log:[],saved:[],goal:130,cal:null,low:10,high:15,groups:true,bars:true,motion:true,extra:false,review:false,accent:'#95f5ca'}
 }
 const quotaError=e=>e&&(e.name==='QuotaExceededError'||e.code===22||e.code===1014||/quota/i.test(e.message||''))
 let storageNote=''
@@ -370,7 +405,6 @@ function undo(){
   prev=null
   render();$('aside').innerHTML=''
 }
-const foods=['Chicken breast cooked|165|31|0|3.6','Greek yogurt nonfat|59|10|3.6|0.4','Egg boiled|155|13|1.1|11','Salmon cooked|206|22|0|12','Rice cooked|130|2.7|28|0.3','Avocado|160|2|8.5|15','Banana|89|1.1|23|0.3','Tofu firm|144|17|3|9','Oats dry|389|17|66|7','Lentils cooked|116|9|20|0.4','Peanut butter|588|25|20|50','Broccoli|34|2.8|7|0.4'].map(t=>{let [n,c,p,h,f]=t.split('|');return {n,c:+c,p:+p,h:+h,f:+f,s:1,u:'100 g · Estimate',src:'Estimate'}});
 async function online(){let q=V('query'),r=$('#packaged');if(!q)return;r.textContent='Searching…';try{let data=await(await fetch('https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=16&search_terms='+encodeURIComponent(q))).json();if(!r.isConnected||V('query')!==q)return;r.innerHTML=data.products.map(y=>{let z=y.nutriments,c=z?.['energy-kcal_100g'],p=z?.proteins_100g;if(!y.product_name||!Number.isFinite(c)||!Number.isFinite(p))return '';let src='https://world.openfoodfacts.org/product/'+encodeURIComponent(y.code);return row({n:String(y.product_name),c,p,h:Number.isFinite(z.carbohydrates_100g)?z.carbohydrates_100g:null,f:Number.isFinite(z.fat_100g)?z.fat_100g:null,s:1,u:'100 g/ml',src})+'<a target=_blank rel=noopener href="'+src+'">Open Food Facts ↗</a>'}).join('')||'No matching label.'}catch{r.textContent='Search unavailable. Try manual entry.'}}
 function goals(){
   if(!(+V('goal')>0)||!(+V('low')>0)||!(+V('high')>+V('low'))||(V('cal')!==''&&!(+V('cal')>0))){$('#warning').textContent='Set a positive protein goal and cutoffs above zero, with yellow above green.';$('#warning').classList.add('error');return}

@@ -58,7 +58,9 @@ function mergeBackup(into,from){
   into.dayMarks={...from.dayMarks,...into.dayMarks}
   into.activity={...from.activity,...into.activity}
   into.plans={...(from.plans||{}),...(into.plans||{})}
-  return log.length+saved.length
+  const before=Object.keys(into.weights||{}).length
+  into.weights={...from.weights,...into.weights}
+  return log.length+saved.length+Object.keys(into.weights).length-before
 }
 function restore(){
   sheet('Restore a backup','<p>Choose a backup file or paste its text. Nothing changes until you confirm.</p>'+
@@ -84,7 +86,7 @@ function checkRestore(){
   if(!text){info.textContent='';return}
   try{pending=readBackup(text)}catch(e){info.textContent=e.message;return}
   const days=pending.data.log.map(x=>x.d).sort()
-  info.textContent=pending.data.log.length+' entries'+(days.length?' · '+days[0]+' → '+days.at(-1):'')+' · '+pending.data.saved.length+' saved foods'+(pending.franchise?' · Drive season':'')+'. Merge adds what’s missing. Replace swaps everything on this device.'
+  info.textContent=pending.data.log.length+' entries'+(days.length?' · '+days[0]+' → '+days.at(-1):'')+' · '+pending.data.saved.length+' saved foods · '+Object.keys(pending.data.weights).length+' weights'+(pending.franchise?' · Drive season':'')+'. Merge adds what’s missing. Replace swaps everything on this device.'
   $('#restoreMerge').disabled=$('#restoreReplace').disabled=false
 }
 function applyRestore(replace,btn){
@@ -106,8 +108,14 @@ function applyRestore(replace,btn){
 const csvCell=v=>'"'+String(v??'').replace(/^(?=[=+\-@\t\r])|^(?=\s+[=+\-@])/,"'").replaceAll('"','""')+'"'
 function csvText(){
   const order=x=>meals.indexOf(x.m)
-  const rows=S.log.slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:order(a)-order(b)||(a.t||0)-(b.t||0))
-  return ['Date,Meal,Name,Servings,Unit,Calories,Protein,Carbs,Fat,CTP,Source',...rows.map(x=>[x.d,x.m,x.n,x.s,x.u,...total([x]).map(exact),x.p?exact(x.c/x.p):'no protein',hydrate(x).src].map(csvCell).join(','))].join('\n')
+  const seen=new Set(S.log.map(x=>x.d))
+  const extra=Object.keys(S.weights||{}).filter(d=>!seen.has(d)).map(d=>({d}))
+  const rows=S.log.concat(extra).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:order(a)-order(b)||(a.t||0)-(b.t||0))
+  return ['Date,Meal,Name,Servings,Unit,Calories,Protein,Carbs,Fat,CTP,Source,Weight (lb)',...rows.map((x,i)=>{
+    const values=x.m?[x.d,x.m,x.n,x.s,x.u,...total([x]).map(exact),x.p?exact(x.c/x.p):'no protein',hydrate(x).src]:[x.d,...Array(10).fill('')]
+    values.push(rows[i-1]?.d===x.d?'':exact(S.weights?.[x.d]))
+    return values.map(csvCell).join(',')
+  })].join('\n')
 }
 function csv(){
   const text=csvText()

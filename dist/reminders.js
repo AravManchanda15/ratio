@@ -4,7 +4,7 @@ const weekdays=['SU','MO','TU','WE','TH','FR','SA']
 const dismissed=new Set()
 function reminderSettings(){
  const plan=S.alerts||{times:[],days:weekdays}
- return '<form id="reminderSettings" onsubmit="return false"><p>Show a banner while Ratio is open. Meal reminders skip meals you’ve already logged today.</p>'+
+ return '<form id="reminderSettings" onsubmit="return false"><p>Pick your reminders. They appear in Ratio while open. Enable push below for lock screen alerts. Meal reminders skip meals you’ve already logged today.</p>'+
  reminders.map((label,i)=>'<div class="notifyRow"><button type="button" role="switch" aria-checked="'+!!plan.times[i]+'" class="switch" onclick="this.setAttribute(\'aria-checked\',this.getAttribute(\'aria-checked\')!==\'true\')">'+label+'<i></i></button><input type="time" required aria-label="'+label+' reminder time" value="'+(plan.times[i]||plan.custom?.[i]||alertDefaults[i])+'"></div>').join('')+
  lunchAlerts.settings()+
  '<p>Repeat on</p><div class="notifyDays">'+[1,2,3,4,5,6,0].map(i=>'<button type="button" data-day="'+weekdays[i]+'" aria-label="'+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][i]+'" aria-pressed="'+plan.days.includes(weekdays[i])+'" onclick="this.setAttribute(\'aria-pressed\',this.getAttribute(\'aria-pressed\')!==\'true\')">'+weekdays[i][0]+'</button>').join('')+'</div>'+
@@ -19,13 +19,16 @@ function saveReminders(){
  const days=[...document.querySelectorAll('.notifyDays [aria-pressed=true]')].map(b=>b.dataset.day)
  const output=$('#notifyStatus')
  if(times.some(Boolean)&&!days.length){output.textContent='Select at least one day.';return false}
- const previous=S.alerts
+ if(!ready("reminderSettings"))return false
  const follow=!!times[1]&&$('#followLunch').getAttribute('aria-checked')==='true'
- if(follow&&lunchAlerts.clock(times[1])>1339){output.textContent='Start lunch before 10:20 PM.';return false}
- S.alerts={times,days,custom,follow}
- if(!save()){S.alerts=previous;output.textContent='Unable to save reminders.';return false}
- clearTimeout(timer);$('aside').textContent=''
- output.textContent=times.some(Boolean)?'Saved on this device.':'In-app reminders off.'
+ const plan={times,days,custom,follow,pace:V('pace'),tone:V('tone'),strict:V('stopMode')==='strict',pause:$('#pauseDay').getAttribute('aria-checked')==='true'?date():''}
+ const events=lunchAlerts.schedule(plan)
+ if(events.some(e=>e.at>=1440)){output.textContent='Start earlier so lunch reminders end before midnight.';return false}
+ if(events.some((e,i)=>i&&e.at===events[i-1].at)){output.textContent='Two alerts overlap. Pick different times.';return false}
+ if(!change(()=>S.alerts=plan,'Reminders saved'))return false
+ const panel=$('#reminderSettings').closest('details')
+ panel.open=true
+ $('#notifyStatus').textContent=times.some(Boolean)?'Saved on this device.':'In-app reminders off.'
  remind()
  return true
 }
@@ -33,7 +36,7 @@ function remind(now=new Date()){
  const box=$('#reminder'),a=S.alerts
  if(!box)return
  box.hidden=true
- if(!a?.days.includes(weekdays[now.getDay()])||D.open||document.visibilityState==='hidden')return
+ if(a?.pause===date()||!a?.days.includes(weekdays[now.getDay()])||D.open||document.visibilityState==='hidden')return
  const today=date()
  for(const [i,t] of a.times.entries()){
    if(!t)continue
@@ -42,11 +45,11 @@ function remind(now=new Date()){
    const slot=i===1?lunchAlerts.slot(elapsed):0
    if(i===1&&(slot<0||lunchAlerts.stop(hour*60+minute)))continue
    const id=[today,i,t,slot].join('-')
-   if(elapsed<0||(i!==1&&elapsed>=30)||dismissed.has(id)||i<4&&list(today).some(x=>x.m===meals[i]))continue
+   if(elapsed<0||(i!==1&&elapsed>=30)||dismissed.has(id)||i<4&&list(today).some(x=>!x.planned&&x.m===meals[i]))continue
    box.hidden=false
    if(box.dataset.key===id)return
    box.dataset.key=id
-   box.innerHTML='<button class="textButton">'+icon('clock',18)+(i===1?lunchAlerts.labels[slot]:i<4?'Log '+meals[i].toLowerCase():i===4?'Review today’s diary':'Play Franchise')+'</button><button class="tool" aria-label="Dismiss reminder">'+icon('close')+'</button>'
+   box.innerHTML='<button class="textButton">'+icon('clock',18)+(i===1?(a.tone==='gentle'?'Lunch check-in':lunchAlerts.labels[a.pace==='short'&&slot===2?4:slot]):i<4?'Log '+meals[i].toLowerCase():i===4?'Review today’s diary':'Play Franchise')+'</button><button class="tool" aria-label="Dismiss reminder">'+icon('close')+'</button>'
    box.lastElementChild.onclick=()=>{dismissed.add(id);remind()}
    box.firstElementChild.onclick=()=>{
      dismissed.add(id)
@@ -75,11 +78,9 @@ function calendarText(plan,now=new Date()){
 function exportReminders(){
  if(!saveReminders())return
  if(!S.alerts.times.some(Boolean)){$('#notifyStatus').textContent='Turn on at least one reminder first.';return}
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([calendarText(S.alerts)],{type:'text/calendar;charset=utf-8'}))
- a.download='Ratio-reminders.ics'
- document.body.append(a);a.click();a.remove()
- setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ const text=calendarText(S.alerts)
+ download('Ratio-reminders.ics',text,'text/calendar;charset=utf-8')
+ showText('Calendar reminders',text,'Ratio-reminders.ics','text/calendar;charset=utf-8')
 }
 setInterval(()=>remind(),20000)
 document.addEventListener('visibilitychange',()=>remind())

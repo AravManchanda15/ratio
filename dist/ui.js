@@ -65,12 +65,17 @@ function dateStrip(){
     (S.week===false?'':'<div class="week">'+week+'</div>')
 }
 // Copy entries from the day before the viewed day: the whole day, or one meal.
-function copyYesterday(i){
+function copyYesterday(i,confirmed=false){
   const from=shiftDate(day,-1),m=meals[i]
   const src=list(from).filter(x=>i==null||x.m===m)
   if(!src.length)return toast('Nothing to copy from '+friendly(from).toLowerCase(),false)
+  const note=destinationNote(from,day)
+  if(note&&!confirmed){
+    sheet('Different targets','<p>To: '+esc(note)+'</p>',B('Copy '+src.length+(src.length===1?' item':' items'),'copyYesterday('+(i??'undefined')+',true)','primary wide'))
+    return
+  }
   const t=Date.now()
-  change(()=>{for(const x of src){const y={...x,d:day,t};delete y.id;S.log.push(y)}},'Added '+src.length+(src.length===1?' item':' items')+' from '+(m?m.toLowerCase()+', ':'')+friendly(from).toLowerCase())
+  if(!change(()=>{for(const x of src){const y={...x,d:day,t};delete y.id;S.log.push(y)}},'Added '+src.length+(src.length===1?' item':' items')+' from '+(m?m.toLowerCase()+', ':'')+friendly(from).toLowerCase()))return
 }
 function home(){
   const a=list(day),plan=planFor(day),yesterday=list(shiftDate(day,-1))
@@ -85,15 +90,14 @@ function home(){
   }).join('')
   const empty=!a.length?'<div class="emptyDay"><p><strong>Nothing logged '+(day===date()?'yet':'for '+longDay(day))+'</strong>Tap ＋ on a meal or the Log button.</p>'+
     (yesterday.length?B(icon('copy',18)+'Copy yesterday · '+yesterday.length+(yesterday.length===1?' item':' items'),'copyYesterday()','copyDay'):'')+'</div>':''
-  return '<div class="dayside">'+dateStrip()+'<section class="dashboard" aria-label="Day summary">'+summaryFor(plan,a)+'</section></div>'+
-    '<div class="logside"><header class="listhead"><h2>Meal log</h2>'+B(icon('copy',17)+'Copy / Move','transfer()','textButton batchOpen')+'</header>'+empty+'<section class="groups">'+mealsHTML+'</section></div>'
+  return '<div class="dayside">'+dateStrip()+'<section class="dashboard" aria-label="Day summary">'+summaryFor(plan,a)+proteinChip(day,a)+'</section>'+dayActions(a)+weeklyRecap()+watchSummary()+'</div>'+
+    '<div class="logside"><header class="listhead"><h2>Meal log</h2>'+B(icon('copy',17)+'Copy / Move','transfer()','textButton batchOpen')+'</header>'+empty+'<section class="groups">'+mealsHTML+'</section>'+provenanceFooter(a)+weightRow(day)+'</div>'
 }
 // A day is incomplete when it is today or has fewer than two meals logged. Averages
 // leave incomplete days out and say so.
 function dayStats(d){
-  const entries=list(d),t=total(entries),g=goalsFor(d),plan=planFor(d)
-  const goal=plan.type===2?plan.pack:g.goal
-  const partial=entries.length>0&&(d===date()||new Set(entries.map(x=>x.m)).size<2)
+  const entries=list(d),t=total(entries),g=goalsFor(d),goal=g.goal
+  const partial=entries.length>0&&(entries.some(x=>x.planned)||S.dayMarks?.[d]!=='complete'&&(d===date()||new Set(entries.map(x=>x.m)).size<2))
   return {d,entries,t,g,goal,partial,hit:entries.length>0&&t[1]>=goal}
 }
 function trends(){
@@ -114,8 +118,7 @@ function trends(){
   const unit=metric===0?' kcal':metric===4?'':'g'
   const average=metric===4?(p?ctp(c,p,now):'—'):values.length?fmt(values.reduce((a,b)=>a+b,0)/values.length)+unit:'—'
   const hits=logged.filter(x=>x.hit).length
-  let streak=0
-  for(const x of series){if(x.entries.length)streak++;else if(x.d!==date())break}
+  const streak=loggingStreak(S,date())
   const ordered=series.slice().reverse()
   const bars=ordered.map(({d,value,entries,partial,hit})=>{
     const state=!entries.length?'none':partial?'partial':'full'
@@ -132,7 +135,7 @@ function trends(){
     '<div class="chartBox"><div class="bars">'+bars+'</div>'+mark+'</div>'+weekdays+
     '<div class="legend"><span><i></i>Complete</span><span><i class="lp"></i>Incomplete</span><span><i class="ln"></i>Not logged</span></div></section>'+
     '<div class="kpis"><div><strong>'+hits+'<small>/'+span+'</small></strong><small>Protein goal hit</small></div><div><strong>'+streak+'</strong><small>Day streak</small></div><div><strong>'+logged.length+'</strong><small>Days logged</small></div></div>'+
-    '<h3>History</h3><section class="days">'+series.map(({d,entries,t,g,goal,partial})=>'<button class="dayRow" onclick="day=&quot;'+d+'&quot;;go(0)"><span><strong>'+longDay(d)+(partial?'<span class="tag">Incomplete</span>':'')+'</strong>'+dayLabel(d,t[0])+
+    weightPanel()+'<h3>History</h3><section class="days">'+series.map(({d,entries,t,g,goal,partial})=>'<button class="dayRow" onclick="day=&quot;'+d+'&quot;;go(0)"><span><strong>'+longDay(d)+(partial?'<span class="tag">Incomplete</span>':'')+'</strong>'+dayLabel(d,t[0])+
       (entries.length?'<small>'+fmt(t[0])+' kcal · '+fmt(t[1])+' / '+goal+'g protein</small><i class="mini" aria-hidden="true"><span style="width:'+Math.min(100,t[1]/goal*100)+'%"></span></i>':'')+
       '</span><span class="rowRatio">'+(entries.length?ctp(t[0],t[1],g):'<small>No entries</small>')+'</span></button>').join('')+'</section>'
 }
@@ -155,15 +158,16 @@ function settings(){
     ['goal','cal','low','high'].map((k,i)=>F(k,['Protein goal (g)','Calorie goal','Green through','Yellow through'][i],S[k],'number',i===1?'placeholder="Optional"':'required')).join('')+
     '</div><p id="warning">CTP above the yellow cutoff appears in red. Changes apply from today; earlier days keep their goals.</p>'+B('Apply goals',"ready('goalForm')&&goals()",'primary wide applyGoals')+'</form>')+
     section('clock','Push notifications',reminderSettings())+
+    section('watch','Watch activity',watchSettings())+
     section('search','Food search',toggle('directOnly','Hide related foods')+'<p>By default, see similar dishes from other restaurants and USDA foods alongside direct matches.</p><label>Restaurant sort order<select id="menuOrder" onchange="S.menuOrder=this.selectedIndex;sortBy=S.menuOrder;save()">'+sorts.map((name,i)=>'<option '+(i===(S.menuOrder||0)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>')+
     section('diary','Diary & logging',toggle('groups','Group by meal')+toggle('week','Week strip')+toggle('review','Review saved items first')+toggle('extra','Show carbs & fat')+'<button role="switch" aria-checked="'+(S.lateNight!==false)+'" class="switch" onclick="S.lateNight=S.lateNight===false;this.setAttribute(&quot;aria-checked&quot;,S.lateNight);save()">Food before 3 am counts for the day before<i></i></button>'+
-      B('Manage saved foods','targetMeal=null;library()','wide')+B('Day type for '+friendly(day),'dayTypes()','wide'))+
+      B('Manage saved foods','targetMeal=null;library()','wide'))+
     section('color','Appearance',toggle('motion','Motion')+toggle('quietWins','Skip celebrations')+toggle('bars','Progress dials')+
       '<p>Accent</p><div class="swatches">'+['#95f5ca','#c4fa65','#94cfff','#b6a5ff','#eeeeee'].map((c,i)=>'<button aria-pressed="'+(S.accent===c)+'" aria-label="'+['Mint','Lime','Sky','Iris','Pearl'][i]+'" style="--swatch:'+c+'" onclick="clearTimeout(timer);document.querySelector(&quot;aside&quot;).textContent=&quot;&quot;;S.accent=&quot;'+c+'&quot;;document.body.style.setProperty(&quot;--a&quot;,S.accent);document.querySelectorAll(&quot;.swatches button&quot;).forEach(b=>b.setAttribute(&quot;aria-pressed&quot;,String(b===this)));save()"></button>').join('')+'</div>')+
     section('data','Backup & export','<p>Your diary stays in this browser only. Clearing site data removes it, so back up now and then.'+(S.backedUp?' Last backup '+friendly(S.backedUp)+'.':'')+'</p>'+B(icon('data')+'Back up everything','backup()','wide')+B('Transfer Ratio','migration.open()','wide')+B('Restore a backup','restore()','wide')+B('Export CSV for spreadsheets','csv()','wide'))+
     section('info','About Ratio','<p>CTP is calories divided by protein in grams. Lower is better. Unknown carbs or fat leave totals blank.</p><p>Menus are US snapshots. Archive foods and extra protein portions are estimates. No automatic device sync, AI, label scans or live recipe lookup.</p>')
 }
-const driveFiles=['bank.js','perks.js','fixtures.js','franchise.js','drive.js']
+const driveFiles=['bank.js','fixtures.js','franchise.js','drive.js']
 let driveLoading=false
 async function openDrive(){
   if(driveLoading)return
@@ -211,12 +215,20 @@ startSetup()
 
 if(location.hash==='#transfer'){history.replaceState(null,'',location.pathname);migration.open()}
 
-function logLunch(){
- if(D.open)return
+function notificationRoute(route){
+ const i=['breakfast','lunch','dinner','snacks','diary','franchise'].indexOf(route)
+ if(i<0||D.open)return
  day=date()
- go(0);add(1)
+ if(i===5){go(4);if(typeof Franchise!=='undefined')Franchise.open();return}
+ go(0);if(i<4)add(i)
 }
-if(location.hash==='#lunch'){history.replaceState(null,'',location.pathname);logLunch()}
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='lunch')logLunch()})
+if(/^#(breakfast|lunch|dinner|snacks|diary)$/.test(location.hash)){
+ const route=location.hash.slice(1)
+ history.replaceState(null,'',location.pathname);notificationRoute(route)
+}
+navigator.serviceWorker?.addEventListener('message',e=>notificationRoute(e.data))
 lunchAlerts.sync()
+
+if(location.hash==='#watch'){history.replaceState(null,'',location.pathname);watchImport()}
+
 if(!D.open&&page===0)startWelcome()

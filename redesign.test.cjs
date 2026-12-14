@@ -16,7 +16,8 @@ test('the diary shows a compact summary and the day type sits in a chip', t => {
   assert.ok(el('dialog').open)
   assert.equal(el('.dayModes [aria-pressed=true]').textContent, 'Regular')
   click('.dayModes button:last-child')
-  assert.match(el('.dayChip').textContent, /Protein Pack/)
+  assert.equal(all('.dayModes button').length,2)
+  assert.equal(el('.dayModes [aria-pressed=true]').textContent,'Cut')
 })
 
 test('re-logging a recent food takes two taps: Log, then ＋', t => {

@@ -29,15 +29,14 @@ const Franchise=(()=>{
  const finish=s=>stage(s)===21?'Super Bowl champions':s.results.length===17?'Missed playoffs':'Eliminated · '+title(s.results.at(-1).i)
  function streak(s){let n=0,o=s.results.at(-1)?.outcome;for(let i=s.results.length-1;i>=0&&s.results[i].outcome===o;i--)n++;return {n,o}}
  function bonuses(){
-   const {preview,audible,half,html}=getPerks(false)
-   const dates=new Set(S.log.map(r=>r.d))
-   return {preview,audible,half,html,boost:audible&&half,retry:[0,-1,-2].every(i=>dates.has(date(i)))&&data.used!==date(),today:date()}
+   const {preview,audible,half,html,days}=getPerks(false)
+   return {preview,audible,half,html,boost:audible&&half,retry:days>=3&&data.used!==date(),today:date()}
  }
  function benefits(b){
    return '<details><summary>'+[b.preview,b.audible,b.half,b.boost,b.retry].filter(Boolean).length+' of 5 perks · '+b.today+'</summary>'+
    b.html.replace(' / 3 perks',' / 3 core perks')+
    card('Field position',b.boost?'+5 yards':'Locked')+'<p>Earn both Audible and 50/50.</p>'+
-   card('Second possession',b.retry?'Ready':data.used===b.today?'Used':'Locked')+'<p>Log food three days in a row through today. Replay one loss per day with fresh questions and remaining perks.</p></details>'
+   card('Second possession',b.retry?'Ready':data.used===b.today?'Used':'Locked')+'<p>Log or confirm meals on three consecutive days through today. Backfills and plans don’t count. Replay one loss per day with fresh questions and remaining perks.</p></details>'
  }
  function show(content){
    main.innerHTML='<div id="seasonHub">'+content+'</div>'

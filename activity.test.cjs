@@ -1,0 +1,20 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const {parseActivity}=require('./dist/activity-worker.js')
+global.fflate=require('./dist/fflate.js')
+test('Apple Health ZIP preserves source boundaries and converts energy and distance',async()=>{
+ const xml=['<HealthData>',...['Mi Fitness','iPhone'].flatMap(source=>[['StepCount','count',250],['StepCount','count',10],['ActiveEnergyBurned','kJ',418.4],['DistanceWalkingRunning','km',2.5],['HeartRate','count/min',85]].map(([type,unit,n])=>'<Record type="HKQuantityTypeIdentifier'+type+'" sourceName="'+source+'" startDate="2026-10-04 10:00:00 +0000" unit="'+unit+'" value="'+n+'"/>')),'</HealthData>'].join('\n')
+ const zip=fflate.zipSync({'apple_health_export/export.xml':fflate.strToU8(xml)})
+ const rows=await parseActivity(new File([zip],'export.zip'),()=>{})
+ assert.equal(rows.length,2)
+ assert.equal(rows[0].source,'Mi Fitness')
+ const day=rows[0].days['2026-10-04']
+ assert.equal(day.steps,260)
+ assert.equal(day.distance_m,2500)
+ assert.equal(Math.round(day.active_kcal),100)
+ assert.equal(Object.keys(day).length,3)
+})
+test('MCP daily summary imports only numerical activity metrics',async()=>{
+ const json=JSON.stringify({data:{summaries:[{date:'2026-04-10',steps:120,active_kcal:56,secret:'omitted'}]}})
+ const [r]=await parseActivity(new File([json],'daily.json'),()=>{})
+ assert.deepEqual(r.days['2026-04-10'],{steps:120,active_kcal:56})
+})

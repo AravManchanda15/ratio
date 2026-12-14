@@ -8,7 +8,7 @@ const option = (el, label) => [...el('#measure').options].find(o => o.textConten
 
 test('a double portion counts once for 100 g estimates, whatever the servings', t => {
   const { w, el, set } = diary(t)
-  w.edit({ ...w.eval('foods[0]') }) // Chicken breast cooked, 100 g · Estimate
+  w.edit({ n:'Chicken breast cooked', c:165, p:31, h:0, f:3.6, s:1, u:'100 g · Estimate', src:'Estimate' }) // Chicken breast cooked, 100 g · Estimate
   set('#s', 1); w.toggleDouble()
   const one = kcal(el)
   set('#s', 2)

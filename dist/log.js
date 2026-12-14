@@ -114,7 +114,7 @@ function showTab(k){
 const foodKey=x=>[x.n,x.s,x.u,...keys.map(k=>x[k])].join('|')
 function asNew(x){
   const y=hydrate({...x})
-  delete y.id;delete y.t;delete y.d;delete y.m
+  delete y.id;delete y.t;delete y.d;delete y.m;delete y.planned;delete y.loggedMinute
   return y
 }
 function recents(n=12){
@@ -141,16 +141,16 @@ function tabContent(){
   const blank=(k,title,text)=>'<div class="blank">'+icon(k,30)+'<h3>'+title+'</h3><p>'+text+'</p></div>'
   if(logTab==='quick'){
     const action=(k,t,sub,f,c)=>B(icon(k,22)+'<span>'+t+'<small>'+sub+'</small></span>',f,'action '+c)
-    return '<div class="actions">'+action('manual','Manual entry','Name, calories and protein','edit()','manual')+action('bolt','Quick calories','Just a number, 0 g protein','quick()','quickCal')+
+    return '<div class="actions">'+action('manual','Manual entry','Name, calories and protein','edit()','manual')+action('bolt','Quick calories','Calories and optional protein','quick()','quickCal')+
       action('check','Check a food','CTP without logging',"edit({},'check')",'checkFood')+action('meal','Estimate from ingredients','Build a dish from USDA foods','estimateMeal()','estimate')+'</div>'
   }
   if(logTab==='saved'){
-    const items=S.saved.filter(x=>x.u!=='meal')
+    const items=S.saved.filter(x=>!isMeal(x)&&x.u!=='meal')
     return (items.length?'<div class="list">'+items.map(x=>row(x,true)).join('')+'</div>':blank('save','Keep your regulars here','Bookmark a food from its sheet, then log it here in one tap.'))+
       B(icon('add',18)+'New saved food','newFood()','wide newFood')
   }
   if(logTab==='meals'){
-    const plates=S.saved.filter(x=>x.u==='meal')
+    const plates=S.saved.filter(x=>isMeal(x)||x.u==='meal')
     const from=shiftDate(logDay(),-1),y=list(from)
     const past=meals.map((m,i)=>{
       const items=y.filter(x=>x.m===m)
@@ -165,10 +165,11 @@ function tabContent(){
       '<p class="hint">Save a meal from your diary with the bookmark next to its name.</p>')
   }
   const freq=frequents(),inFreq=new Set(freq.map(foodKey)),rec=recents(12+freq.length).filter(x=>!inFreq.has(foodKey(x))).slice(0,12)
+  const starters=freq.length?'':'<h3>USDA staples</h3><div class="list">'+stapleFoods().filter(x=>!rec.some(r=>r.fdc===x.fdc)).slice(0,4).map(x=>row(x,true)).join('')+'</div>'
   const restaurants='<h3>Restaurant menus</h3><small>'+menuSummary()+' · 87,070 USDA foods</small><div class="rail">'+brands.map((b,i)=>B(esc(b)+'<small>'+(menus[b].archive?'Estimate · Archive':menus[b].rows.length+' items · Official')+'</small>','brandSearch('+i+')','brand')).join('')+'</div>'+
     '<div class="example">'+B(icon('bolt',15)+'Try “Crispy Rice Bowl double chicken”','tryExtra()','textButton')+'</div>'
   return (freq.length?'<h3>Frequent</h3><div class="list">'+freq.map(x=>row(x,true)).join('')+'</div>':'')+
-    (rec.length?'<h3>Recent</h3><div class="list">'+rec.map(x=>row(x,true)).join('')+'</div>':freq.length?'':blank('clock','Your recent foods land here','Search above or use Quick add. Next time it’s one tap.'))+restaurants
+    (rec.length?'<h3>Recent</h3><div class="list">'+rec.map(x=>row(x,true)).join('')+'</div>':freq.length?'':blank('clock','Your recent foods land here','Search above or use Quick add. Next time it’s one tap.'))+starters+restaurants
 }
 // Log yesterday's meal (or the whole day) into the sheet's destination.
 function copyMealTo(i){
@@ -185,6 +186,7 @@ function startSearch(){
 }
 function instant(i){
   const x={...asNew(pool[i]),d:logDay(),m:mealTarget(),t:Date.now()}
+  if(isMeal(pool[i]))return S.review?edit(pool[i]):logSavedMeal(pool[i],x.s,x.d,x.m)
   if(S.review)return edit(x)
   const was=day
   day=x.d
@@ -195,13 +197,26 @@ function newFood(){edit({},'saved')}
 function quick(){edit({},'quick')}
 function choose(i){
   let x=pool[i]
-  edit(x,S.saved.includes(x)?'saved':'log')
+  edit(x,!isMeal(x)&&S.saved.includes(x)?'saved':'log')
 }
 // plus: a one-tap ＋ that logs to the Log sheet's destination.
+function fromChatGPT(x){return /chatgpt/i.test(x.src||'')}
+function isEstimate(x){return !!(x.extra||x.archive||x.estimated||fromChatGPT(x)||/^estimate/i.test(x.src||''))}
+function provenance(x){
+  if(x.edited)return 'Edited'
+  if(fromChatGPT(x))return 'ChatGPT'
+  if(isEstimate(x))return 'Estimate'
+  if(x.maker||/openfoodfacts|label/i.test(x.src||''))return 'Label'
+  if(x.fdc||x.brand)return 'Official'
+  return 'Edited' // Manually entered, no external source
+}
+function provenanceFooter(items){
+  return items.length?'<p class="estimateCount">'+items.filter(isEstimate).length+' of '+items.length+(items.length===1?' item':' items')+' estimated</p>':''
+}
 function row(x,plus=false){
   let i=pool.push(x)-1
-  const tag=x.edited?'Edited':x.extra||x.archive||x.estimated?'Estimate':''
-  const small=fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+esc(amountText(x))+(x.times?' · '+x.times+'×':'')+(tag?' · '+tag:'')
+  const tag=provenance(x)
+  const small=fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+(isMeal(x)?x.items.length+(x.items.length===1?' item':' items'):esc(amountText(x)))+(x.times?' · '+x.times+'×':'')+(plus?'':' <span class="origin">'+tag+'</span>')
   const label=esc(x.n)+', '+fmt(x.c*x.s)+' calories, '+fmt(x.p*x.s)+' grams protein'+(x.p?', CTP '+(+(x.c/x.p).toFixed(1)):'')
   return '<div class=row><button type=button class="name" aria-label="'+label+(plus?', details':', edit')+'" onclick="choose('+i+')"><strong>'+esc(x.n)+'</strong><small>'+small+'</small></button>'+
     '<span class="rowRatio">'+ctp(x.c,x.p)+'</span>'+(plus?tool('add','Log '+x.n+' to '+mealTarget(),'instant('+i+')','circle plus'):'')+'</div>'
@@ -210,9 +225,69 @@ function amountText(x){
   const s=+(+x.s).toFixed(3)
   return x.u==='Grams'?s+' g':x.u==='Ounces'?s+' oz':s+' × '+(x.u||'serving')
 }
+function isMeal(x){return x.type==='meal'&&Array.isArray(x.items)&&x.items.length>0}
 function bundle(i){
-  const [c,p,h,f]=total(list(day).filter(x=>!S.groups||x.m===meals[i]))
-  edit({c,p,h,f,n:(S.groups?meals[i]:'Daily')+' plate',u:'meal'},'saved')
+  const items=list(day).filter(x=>!S.groups||x.m===meals[i]).map(mealSnapshot)
+  if(!items.length)return
+  const [c,p,h,f]=total(items)
+  edit({type:'meal',items,c,p,h,f,n:(S.groups?meals[i]:'Daily')+' plate',s:1,u:'meal'},'saved')
+}
+// Detach recipe parts, extras and source values as well as the top-level entry.
+function mealSnapshot(x){
+  const y=JSON.parse(JSON.stringify(x))
+  delete y.id;delete y.t;delete y.d;delete y.m;delete y.planned;delete y.loggedMinute
+  return slim(y)
+}
+function logSavedMeal(x,factor,d,m){
+  const rows=x.items.map(item=>{
+    const y=mealSnapshot(item)
+    y.s*=factor
+    // By-weight extras describe the whole entry. Scale that snapshot too,
+    // otherwise opening the logged item would restore the original extra.
+    if(y.extra&&byWeight(y)&&factor!==1){
+      const p=y.extra
+      p.grams=+(parseFloat(p.unit)*factor).toFixed(6)
+      p.unit=p.grams+' g'
+      for(const k of keys)if(p[k]!=null)p[k]*=factor
+    }
+    return {...y,d,m}
+  })
+  if(rows.some(y=>!Number.isFinite(y.s)||y.s<.001||y.s>10000))return sheetError('Choose a smaller or larger portion. Each item needs 0.001 to 10,000 servings.')
+  const was=[day,targetMeal,targetDay]
+  day=d;targetMeal=null;targetDay=null
+  if(!change(()=>S.log.push(...rows),'Added '+rows.length+(rows.length===1?' item':' items')+' to '+m.toLowerCase()))[day,targetMeal,targetDay]=was
+}
+function mealSheet(x,saving){
+  const at=()=>S.saved.findIndex(y=>y.id===x.id)
+  const back=logOpen?tool('back','Back to meals','openLog(null,true)','back'):''
+  const name=saving?F('n','Meal name',x.n,'text','required maxlength="180"'):'<h2 class="plateTitle">'+esc(x.n)+'</h2>'
+  const manage=!x.id?'':saving?B(icon('trash',17)+'Delete meal','','danger'):B(icon('manual',16)+'Manage saved meal','','textButton manageMeal')
+  sheet(saving?'Save meal':'Add saved meal','<form id="entry" onsubmit="return false" data-enter="dialog footer .primary">'+name+
+    (saving?'':stepper(x)+destination({},true))+'<div class="plateItems"></div>'+manage+'</form>',
+    '<div id="preview" class="impact" aria-live="polite"></div>'+B(saving?'Save to library':'Add meal','','wide primary'),back)
+  const form=$('#entry')
+  function preview(){
+    const factor=saving?1:+V('s')
+    $('.plateItems').innerHTML=x.items.map(y=>'<div class="row"><div><strong>'+esc(y.n)+'</strong><small>'+esc(amountText({...y,s:y.s*factor}))+'</small></div><small>'+fmt(y.c*y.s*factor)+' kcal · '+fmt(y.p*y.s*factor)+'g P</small></div>').join('')
+    const [c,p]=total(x.items)
+    $('#preview').innerHTML='<small>'+fmt(c*factor)+' kcal · '+fmt(p*factor)+'g protein · CTP '+ctp(c,p,goalsFor(saving?day:V('d')))+'</small>'
+    if(!saving)$('dialog footer .primary').textContent='Add '+x.items.length+(x.items.length===1?' item':' items')+' to '+V('m')
+  }
+  form.oninput=form.onchange=preview
+  preview()
+  if($('.manageMeal'))$('.manageMeal').onclick=()=>mealSheet(x,true)
+  function update(remove){
+    const i=x.id?at():-1
+    if(x.id&&i<0)return sheetError('This meal is no longer saved.')
+    const y={...x,n:V('n')||x.n}
+    if(!change(()=>{if(remove)S.saved.splice(i,1);else if(i<0)S.saved.push(y);else S.saved[i]=y},remove?'Meal deleted':'Meal saved'))return
+  }
+  if(form.querySelector('.danger'))form.querySelector('.danger').onclick=()=>update(true)
+  $('dialog footer .primary').onclick=()=>{
+    if(!ready(form))return
+    if(saving)return update(false)
+    logSavedMeal(x,+V('s'),V('d'),V('m'))
+  }
 }
 function dateControl(id,value,action=''){
   return '<label class="dateControl">'+icon('calendar',17)+'<span>'+friendly(value)+'</span><input type="date" id="'+id+
@@ -250,6 +325,7 @@ function nutritionFields(x){
 }
 function edit(x={},mode='log',original=x){ if(!original)original=x;
   x=hydrate(x)
+  if(isMeal(x))return mealSheet(x,mode==='saved')
   const base=x.base||x
   const check=mode==='check',lib=mode==='saved',q=mode==='quick'
   // Find the stored item at action time: another tab or an undo may have replaced the list.
@@ -267,12 +343,21 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   const submit=footer(lib?'Save to library':i>=0?'Save changes':'Add to '+(x.m||mealTarget()),'submit')
   const remove=i<0?'':B(icon('trash',17)+'Delete','','danger')
   let body,actions=submit
+  // Each slot is a separate alternative for today. Comparing never writes to the diary.
+  const options=[{n:'',c:'',p:'',s:'1'}]
+  let active=0
   if(check){
-    body='<div id="preview" class="calc" aria-live="polite"></div><div class="grid">'+F('c','Calories','','number','required placeholder="kcal"')+F('p','Protein (g)','','number','required placeholder="grams"')+'</div>'
+    body='<div id="preview" class="calc compare" aria-live="polite"></div>'+
+      '<div id="compareSlots"></div>'+
+      '<div class="grid">'+F('c','kcal per serving','','number','required max="100000" placeholder="Calories"')+
+      F('p','Protein per serving','','number','required max="100000" placeholder="Grams"')+
+      F('s','Servings',1,'number','required max="100000"')+
+      F('n','Name (optional)','','text','maxlength="50" placeholder="Food A"')+'</div>'
     actions=B('Done','D.close()','wide primary')+footer('Use in diary','transfer','soft')
   }else if(q){
     body=F('c','Calories','','number','required max="100000" placeholder="0" class="bigField"')+
       '<div class="choices">'+[100,200,300,500].map(n=>B('+'+n,'quickPlus('+n+')')).join('')+'</div>'+
+      F('p','Protein (g)','','number','max="100000" placeholder="Optional · defaults to 0"')+
       destination(x,i<0)
   }else if(review){
     const heading=x.brand&&x.title&&base.n===x.brand+' · '+x.title?x.title:base.n
@@ -306,7 +391,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     btn.onclick=()=>estimateMeal({...read(),original:i>=0?original:null})
     $('#nutrients').after(btn)
   }
-  let measure=x.measure,ref=base
+  let measure=x.measure,ref=x.sourceValues||base
   if($('#measure'))$('#measure').onchange=()=>{
     const next=+V('measure'),factor=x.measures[next][1]/x.measures[measure][1]
     // Keep the same physical amount: 200 g becomes 7.05 oz, not 1 oz.
@@ -325,23 +410,60 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     preview()
   }
   function read(){
-    const y={...x,n:q?'Quick calories':check?'':V('n')||'Unnamed food',u:x.u||'serving',s:q||check?1:+V('s')}
+    const y={...x,n:q?'Quick calories':V('n')||(check?'':'Unnamed food'),u:x.u||'serving',s:q?1:+V('s')}
     for(let k of keys)y[k]=form.querySelector('#'+k)&&V(k)!==''?+V(k):null
-    if(q)y.p=0
+    if(q&&y.p==null)y.p=0
     if(!lib&&!check){y.m=V('m');y.d=V('d')}
     if(y.measures){y.measure=measure;y.u=measureText(x.measures[measure])}
-    if(y.src&&keys.some(k=>y[k]!==ref[k]))y.edited=true
+    if(y.src){
+      // Keep the source in the current unit across multiple edit sessions.
+      if(keys.some(k=>y[k]!== (ref[k]??null))){
+        y.sourceValues=Object.fromEntries(keys.map(k=>[k,ref[k]??null]))
+        y.edited=true
+      }else if(x.sourceValues){
+        delete y.edited
+        delete y.sourceValues
+      }
+    }
     if(customize)return withExtra(y,x)
     if(x.base&&(y.n!==base.n||keys.some(k=>y[k]!==base[k]))){delete y.extra;delete y.base}
     return y
   }
   if(customize)$('#extra').dataset.main=mainProtein(x)||''
+  function selectSlot(index){
+    const slots=$('#compareSlots')
+    if(index===options.length){
+      if(options.length===3||!ready(form))return
+      options.push({n:'',c:'',p:'',s:'1'})
+    }
+    active=index
+    for(const k of ['c','p','s','n']){
+      const field=$('#'+k)
+      field.value=options[active][k]
+      field.setCustomValidity('')
+    }
+    $('#n').placeholder='Food '+'ABC'[active]
+    slots.innerHTML=options.map((_,i)=>'<button type="button" aria-pressed="'+(i===active)+'">Food '+'ABC'[i]+'</button>').join('')+
+      (options.length<3?'<button type="button">+ Compare</button>':'')
+    Array.from(slots.children).forEach((btn,i)=>btn.onclick=()=>{selectSlot(i);$('#c').focus()})
+    preview()
+  }
+  function comparison(panel){
+    for(const k of ['c','p','s','n'])options[active][k]=$('#'+k).value
+    const d=date(),g=goalsFor(d),[cal,pro]=total(list(d))
+    panel.innerHTML='<small>CTP · Lower is better</small><div class="alternatives">'+options.map((o,i)=>{
+      const [c,p,s]=[o.c,o.p,o.s].map(v=>decimal(v)===''?NaN:+decimal(v))
+      const valid=[c,p,s].every(v=>v>=0&&v<=100000)&&s>=0.001
+      return '<div class="'+(i===active?'selected':'')+'"><strong>'+esc(o.n.trim()||'Food '+'ABC'[i])+'</strong>'+
+        '<b>'+(valid?ctp(c,p,g):'—')+'</b>'+
+        '<small>'+(valid?exact(c*s)+' kcal · '+exact(p*s)+' g':'—')+'</small>'+
+        '<small>Protein / 100 kcal</small><strong>'+(valid&&c?exact(p*100/c)+' g':'—')+'</strong>'+
+        '<small>Today’s CTP</small><strong>'+(valid?ctp(cal,pro,g)+' → '+ctp(cal+c*s,pro+p*s,g):'—')+'</strong></div>'
+    }).join('')+'</div>'
+  }
   function preview(){
     const y=read(),panel=$('#preview'),known=y.c!=null&&y.p!=null&&y.c>=0&&y.p>=0
-    if(check){
-      panel.innerHTML='<small>Calories per gram of protein</small><b>'+(known?ctp(y.c,y.p):'—')+'</b><small>Lower is better</small>'
-      return
-    }
+    if(check)return comparison(panel)
     if(y.measures)D.querySelectorAll('.adjust button').forEach((btn,i)=>btn.setAttribute('aria-label',(i?'Increase':'Decrease')+' by '+(y.u==='Grams'?'10 grams':'a quarter')))
     if(customize)extraInfo(x,y)
     if(review){
@@ -357,15 +479,15 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     }
     const others=list(y.d).filter(z=>z!==original&&(!original?.id||z.id!==original.id)),[c,p]=total(others)
     const g=goalsFor(y.d),kc=n=>Math.round(n).toLocaleString('en-US')
-    if(!lib&&i<0){const b=D.querySelector('footer .primary');if(b)b.textContent='Add to '+(y.m||mealTarget())+(y.d===date()?'':' · '+friendly(y.d))}
+    if(!lib&&i<0){const b=D.querySelector('footer .primary');if(b)b.textContent='Add '+(q?exact(y.c)+' kcal ':'')+'to '+(y.m||mealTarget())+(y.d===date()?'':' · '+friendly(y.d))}
     if(lib)panel.innerHTML='<small>'+fmt(y.c*y.s)+' kcal · '+fmt(y.p*y.s)+'g protein · CTP '+ctp(y.c,y.p)+'</small>'
     else{
       const C=c+y.c*y.s,P=p+y.p*y.s,arrow=' <i aria-hidden="true">→</i><span class="sr"> to</span> '
       panel.innerHTML='<span class="when">'+friendly(y.d)+' after this</span>'+
         '<span><small>CTP</small> '+(others.length&&p?ctp(c,p,g)+arrow:'')+(P?ctp(C,P,g):'—')+'</span>'+
         '<span><small>kcal</small> '+(others.length?kc(c)+arrow:'')+kc(C)+(g.cal?'<small>/'+kc(g.cal)+'</small>':'')+'</span>'+
-        '<span><small>protein</small> '+(others.length?fmt(p)+arrow:'')+fmt(P)+'<small>/'+(planFor(y.d).type===2?planFor(y.d).pack:g.goal)+'g</small></span>'+
-        (q?'<span class="note">Counts as 0 g protein</span>':'')
+        '<span><small>protein</small> '+(others.length?fmt(p)+arrow:'')+fmt(P)+'<small>/'+g.goal+'g</small></span>'+
+        (q&&!y.p?'<span class="note">Counts as 0 g protein</span>':'')
     }
     if($('#unitNote'))$('#unitNote').textContent=y.u==='serving'?'':y.u
     const bookmark=$('.bookmark')
@@ -393,7 +515,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
       $('#preview').innerHTML='<small class="error">'+esc(y.s)+' servings is a lot. Tap again to log it anyway.</small>'
       return
     }
-    if(check)return edit({c:y.c,p:y.p,n:''},'manual')
+    if(check)return edit({c:y.c,p:y.p,n:y.n,s:y.s},'manual')
     if(copy||lib){delete y.d;delete y.m}
     if(copy&&S.saved.some(item=>item.n===y.n&&item.s===y.s&&keys.every(k=>item[k]===y[k]))){
       $('.bookmark').classList.add('marked')
@@ -417,7 +539,8 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     if(!lib){day=y.d;targetMeal=null;targetDay=null}
     if(!change(()=>{if(j>=0)store()[j]=y;else store().push(y)},msg))[day,targetMeal]=was
   }
-  preview()
+  if(check){$('#s').min='0.001';selectSlot(0)}
+  else preview()
   if(q||check)$('#c').focus()
 }
 function quickPlus(n){
