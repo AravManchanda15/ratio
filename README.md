@@ -33,3 +33,9 @@ The jsdom tests exercise search, portion changes, custom orders, saved foods, an
 ## Scope and privacy
 
 The app includes manual and calorie-only logging, saved foods and meals, a food checker, trends, and CSV export. Diary data lives in browser storage for the current origin. Clearing site data removes it. The optional packaged-food lookup sends the search query to Open Food Facts. Restaurant customization supports specific menu items and recognized modifiers. Cloud sync, AI meal and photo analysis, and live recipe search are unavailable.
+
+## Vercel
+
+[Import this GitHub repository](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2FAravManchanda15%2Fratio) using the repository root. The checked-in vercel.json publishes dist directly. Connect main for production and use other branches for preview deployments.
+
+Browser storage is separate for each origin. Use Settings → Data & export → Transfer Ratio to move your own encrypted backup to a new site. Keep the file and transfer code private. Only restore files you made yourself.

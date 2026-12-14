@@ -61,3 +61,6 @@ Settings → Notifications or /#notifications offers opt-in local reminders for 
 
 ## Vercel setup
 Use the original GitHub repository AravManchanda15/ratio and its main branch for production. Import the repository root into Vercel with the Other preset. vercel.json publishes the checked-in dist directory without a build or API keys. The owner must authorize the Vercel GitHub integration. Verify the production domain before treating it as connected. Prefer feature branches for previews. Never place personal data in the repo or preview links.
+
+### Moving between origins
+Settings → Data & export → Transfer Ratio or /#transfer offers a local AES-GCM backup of the diary and Franchise storage. Download the .ratio file and keep the separate 32-character code private. Restore only your own file at the new origin before logging there. Confirm after review. Restore refuses to overwrite logs, saved foods or Franchise state. This is a snapshot, not sync. Keep the original site available during migration.
