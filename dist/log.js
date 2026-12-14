@@ -64,7 +64,7 @@ function choose(i){
 }
 function row(x){
   let i=pool.push(x)-1
-  const small=fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+x.s+' × '+esc(x.u||'serving')+(x.extra||x.archive||x.estimated?' · Estimate':'')
+  const small=fmt(x.c*x.s)+' kcal · '+fmt(x.p*x.s)+'g P · '+x.s+' × '+esc(x.u||'serving')+(x.adjustments?.length||x.extra||x.archive||x.estimated?' · Estimate':'')
   return '<div class=row>'+B('<strong>'+esc(x.n)+'</strong><small>'+small+'</small>','choose('+i+')','name')+
     '<span class="rowRatio">'+ctp(x.c,x.p)+'</span>'+(S.saved.includes(x)?tool('add','Log '+x.n,'instant('+i+')','circle'):'')+'</div>'
 }
@@ -114,6 +114,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   const details=review?'<details id="correction"><summary>'+icon('manual',16)+'Edit nutrition</summary>'+inputs+'</details>':inputs
   const amount=stepper(x)
   const customize=!q&&!check
+  const builderSlot=customize?'<div id="dishBuilder"></div>':''
   const footer=(label,value,cls='primary')=>'<button form="entry" class="wide '+cls+'" value="'+value+'">'+label+'</button>'
   const submit=footer(lib?'Save to library':i>=0?'Save changes':'Log food','submit')
   const remove=i<0?'':B(icon('trash',17)+'Delete','','danger')
@@ -128,13 +129,13 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   }else if(review){
     const heading=x.brand&&x.title&&base.n===x.brand+' · '+x.title?x.title:base.n
     body='<div class="foodTitle"><div><h1>'+esc(heading)+'</h1><div id="foodSource">'+sourceLine(x)+'</div>'+'</div><div id="foodScore"></div></div>'+
-      '<div id="nutrients" class="nutrients"></div>'+(customize?extraControls(x,x.extra?.id||requestedProtein(x,x.request)):'')+amount+destination(x)+
+      '<div id="nutrients" class="nutrients"></div>'+(customize?extraControls(x,x.extra?.id||requestedProtein(x,x.request)):'')+builderSlot+amount+destination(x)+
       '<div id="preview" class="dayPreview" aria-live="polite"></div>'+
       '<div class="moreFields">'+details+remove+'</div>'
   }else{
-    body=sourceLine(x)+details+(customize?extraControls(x,x.extra?.id||''):'')+amount+(lib?'':destination(x))+'<div id="preview" aria-live="polite"></div>'+remove
+    body=sourceLine(x)+details+(customize?extraControls(x,x.extra?.id||''):'')+builderSlot+amount+(lib?'':destination(x))+'<div id="preview" aria-live="polite"></div>'+remove
   }
-  const existing=S.saved.findIndex(y=>y.n===x.n&&keys.every(k=>y[k]===x[k])&&y.s===x.s)
+  const existing=S.saved.findIndex(y=>sameDish(y,x))
   if(!lib&&!q&&!check){
     actions='<div class="submitRow">'+submit+'<button form="entry" value="copy" class="tool bookmark'+(existing>=0?' marked':'')+
       '" aria-label="Save to library">'+icon('save',23)+'</button></div>'
@@ -151,7 +152,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     btn.type='button'
     btn.className='textButton'
     btn.textContent='Review '+x.parts.length+' ingredients'
-    btn.onclick=()=>estimateMeal({...read(),original:i>=0?original:null})
+    btn.onclick=()=>{try{estimateMeal({...read(),original:i>=0?original:null})}catch(e){$('#preview').textContent=e.message}}
     $('#nutrients').after(btn)
   }
   let measure=x.measure,ref=base
@@ -171,7 +172,9 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     $('#s').value=quantity
     preview()
   }
-  function read(){
+  const builder=customize?mountBuilder(x,readBase,preview):null
+  function read(){return builder?builder.read():readBase()}
+  function readBase(){
     const y={...x,n:q?'Quick calories':check?'':V('n')||'Unnamed food',u:x.u||'serving',s:q||check?1:+V('s')}
     for(let k of keys)y[k]=form.querySelector('#'+k)&&V(k)!==''?+V(k):null
     if(q)y.p=0
@@ -184,7 +187,14 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   }
   if(customize)$('#extra').dataset.main=mainProtein(x)||''
   function preview(){
-    const y=read(),panel=$('#preview'),known=y.c!=null&&y.p!=null&&y.c>=0&&y.p>=0
+    const panel=$('#preview')
+    let y
+    try{y=read()}catch(e){
+      panel.textContent=e.message
+      if(review){$('#nutrients').textContent='Check ingredient amounts';$('#foodScore').textContent='—'}
+      return
+    }
+    const known=y.c!=null&&y.p!=null&&y.c>=0&&y.p>=0
     if(check){
       panel.innerHTML='<small>Calories per gram of protein</small><b>'+(known?ctp(y.c,y.p):'—')+'</b><small>Lower is better</small>'
       return
@@ -194,7 +204,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     if(review){
       const name=y.base?.n||y.n
       $('.foodTitle h1').textContent=(x.brand&&x.title&&name===x.brand+' · '+x.title)?x.title:name
-      $('#foodSource').innerHTML=(y.edited?'<small>Edited · original source</small>':'')+sourceLine(y)
+      $('#foodSource').innerHTML=(y.adjustments?.length?'<small>Customized · Estimate</small>':'')+(y.edited?'<small>Edited · original source</small>':'')+sourceLine(y)
       $('#foodScore').innerHTML=(known?ctp(y.c,y.p):'—')+'<small>CTP</small>'
       $('#nutrients').innerHTML=keys.map((k,j)=>'<div><strong>'+(y[k]==null?'':fmt(y[k]*y.s)+(j?'<em>g</em>':''))+'</strong><small>'+labels[j]+'</small></div>').join('')
     }
@@ -210,7 +220,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     if($('#unitNote'))$('#unitNote').textContent=y.u==='serving'?'':y.u
     const bookmark=$('.bookmark')
     if(bookmark){
-      const marked=S.saved.some(item=>item.n===y.n&&item.s===y.s&&keys.every(k=>item[k]===y[k]))
+      const marked=S.saved.some(item=>sameDish(item,y))
       bookmark.classList.toggle('marked',marked)
       bookmark.setAttribute('aria-pressed',String(marked))
     }
@@ -225,17 +235,20 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
   if(i>=0)D.querySelector('.danger').onclick=()=>change(()=>a.splice(i,1),'Deleted')
   form.onsubmit=e=>{
     e.preventDefault()
-    const y=read(),copy=e.submitter?.value==='copy'
+    let y
+    try{y=read()}catch(err){$('#preview').textContent=err.message;return}
+    const copy=e.submitter?.value==='copy'
     if(check)return edit({c:y.c,p:y.p,n:''},'manual')
     if(copy||lib){delete y.d;delete y.m}
-    if(copy&&S.saved.some(item=>item.n===y.n&&item.s===y.s&&keys.every(k=>item[k]===y[k]))){
+    if(copy&&S.saved.some(item=>sameDish(item,y))){
       $('.bookmark').classList.add('marked')
       $('#preview').textContent='Already in your library'
       return
     }
     if(copy){
       clearTimeout(timer);$('aside').innerHTML=''
-      S.saved.push(y)
+      delete y.id;delete y.t;delete y.loggedMinute
+      S.saved.push(JSON.parse(JSON.stringify(y)))
       const ok=save()
       if(!ok){S.saved.pop();$('#preview').textContent='Could not save in this browser';return}
       if(page===1)D.addEventListener('close',()=>{if(page===1)find()},{once:true})
@@ -249,6 +262,7 @@ function edit(x={},mode='log',original=x){ if(!original)original=x;
     change(()=>{if(i>=0)a[i]=lib||a[i].d===y.d?{...y,loggedMinute:a[i].loggedMinute}:stampLog(y);else a.push(lib?y:stampLog(y))},msg)
   }
   preview()
+  if(builder&&x.ingredientQuery)builder.open(-1,x.ingredientQuery)
   if(q||check)$('#c').focus()
 }
 function quickPlus(n){

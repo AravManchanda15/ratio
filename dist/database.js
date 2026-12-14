@@ -1,19 +1,50 @@
-let foodQuery,foodSeq=0,foodDelay,foodFilter='',foodLimit=10,dbResults=[]
-function foodAmount(){
-  const m=query.match(/^(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?|cups?)?\s+(.+)$/i)
-  if(!m||+m[1]<=0||+m[1]>10000)return {text:query}
-  return {text:m[3],n:+m[1],unit:m[2]?.toLowerCase()}
+let foodWorker,foodQuery,foodSeq=0,foodDelay,foodFilter='',foodLimit=10,dbResults=[]
+const AMOUNT_UNITS='g|grams?|kg|oz|ounces?|lbs?|pounds?|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|slices?|scoops?|pieces?|large|medium|small'
+const WORD_NUMBERS={half:.5,'a half':.5,quarter:.25,a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6}
+function amountNumber(t){
+  t=t.trim().replace('½','1/2').replace('¼','1/4').replace('¾','3/4')
+  if(t in WORD_NUMBERS)return WORD_NUMBERS[t]
+  const f=t.match(/^(\d+)\s+(\d+)\/(\d+)$/)||t.match(/^()(\d+)\/(\d+)$/)
+  return f?(+f[1]||0)+f[2]/f[3]:+t
 }
-function usdaFood(r){
+function foodAmount(queryText=query){
+  const n='(\\d+(?:\\.\\d+)?(?:\\s+\\d+\\/\\d+)?|\\d+\\/\\d+|[½¼¾]|half|a half|quarter|an?|one|two|three|four|five|six)'
+  const lead=queryText.match(new RegExp('^'+n+'\\s*('+AMOUNT_UNITS+')?\\.?\\s+(?:of\\s+)?(.+)$','i'))
+  const trail=!lead&&queryText.match(new RegExp('^(.+?)\\s+'+n+'\\s*('+AMOUNT_UNITS+')?\\.?$','i'))
+  const m=lead?[lead[1],lead[2],lead[3]]:trail?[trail[2],trail[3],trail[1]]:null
+  if(!m)return {text:queryText}
+  const qty=amountNumber(m[0].toLowerCase())
+  if(!(qty>0)||qty>10000||(!m[1]&&/^(an?|one)$/i.test(m[0])&&!lead))return {text:queryText}
+  if(/^(an?)$/i.test(m[0])&&!m[1])return {text:queryText}
+  // Numbers that are part of a name: Five Guys, 7 layer burrito, 12 grain bread, 3 bean salad.
+  if(!m[1]&&/^(guys|layers?|grains?|beans?|spices?|cheeses?|alarm|stars?|cheese\b.*\bpizza)\b/i.test(m[2]))return {text:queryText}
+  // "premier protein 30g" names the protein content, not the amount eaten.
+  if(!lead&&/^g/i.test(m[1]||'')&&/protein/i.test(m[2]))return {text:queryText}
+  return {text:m[2],n:qty,unit:m[1]?.toLowerCase()}
+}
+// Generic rows list their default portion first (tools/foods_postprocess.py picks it).
+function usdaFood(r,amount=foodAmount()){
   const [name,brand,c,p,h,f,id,size]=r
-  const options=brand?(size?[['Label serving',size]]:[]):size
+  const options=brand?(size?[[size>=5&&r[8]==='ml'?'Label serving ('+fmt(size)+' mL)':'Label serving',size]]:[]):size
   const measures=[...options.filter(([name,g])=>g!==100),['100 g',100],['Grams',1],['Ounces',28.3495]]
-  const amount=foodAmount()
   const defaultSize={2707486:4,2709422:1,2708299:3,2709458:measures.length-3,2705956:2}
   let measure=defaultSize[id]||0,qty=amount.n||1
   if(amount.unit){
-    measure=measures.findIndex(([l])=>amount.unit.startsWith('g')?l==='Grams':amount.unit.startsWith('o')?l==='Ounces':/^1 cup/.test(l))
-    if(measure<0){measure=0;qty=1}
+    const u=amount.unit,find=re=>measures.findIndex(([l])=>re.test(l))
+    if(/^(lb|pound|kg)/.test(u)){measure=find(/^Grams$/);qty=amount.n*(u==='kg'?1000:453.592)}
+    else if(/^g/.test(u))measure=find(/^Grams$/)
+    else if(/^o/.test(u))measure=find(/^Ounces$/)
+    else{
+      const spoon=/^(tbsp|tablespoon)/.test(u)?16:/^(tsp|teaspoon)/.test(u)?48:0
+      const unitRe=/^cup/.test(u)?/^1 cup/i:spoon===16?/^1 (tbsp|tablespoon)/i:spoon?/^1 (tsp|teaspoon)/i:
+        /^slice/.test(u)?/slice/i:/^scoop/.test(u)?/scoop/i:/^piece/.test(u)?/piece/i:new RegExp('\\b'+u+'\\b','i')
+      measure=find(unitRe)
+      // Spoons are fractions of a cup when the record lists only cups.
+      const cup=spoon&&measure<0?measures.find(([l])=>/^1 cup\b/i.test(l)):null
+      if(cup){measures.splice(measures.length-3,0,['1 '+(spoon===16?'tbsp':'tsp'),+(cup[1]/spoon).toFixed(2)]);measure=measures.length-4}
+      // A unit the record lacks: keep the count for countable units, else use the default portion once.
+      else if(measure<0){measure=0;qty=(brand&&/^scoop/.test(u))||/^(large|medium|small|piece|slice)/.test(u)?amount.n:1}
+    }
   }
   const grams=measures[measure][1]
   const n=brand?brand+' · '+name:name
@@ -36,6 +67,19 @@ function chooseFilter(i){
   document.querySelectorAll('.dbFilters button').forEach((el,j)=>{el.classList.toggle('primary',i===j);el.setAttribute('aria-pressed',String(i===j))})
   lookupFoods()
 }
+function startFoods(){
+  try{
+    foodWorker?.terminate()
+    const worker=foodWorker=new Worker('foodindex.js')
+    worker.onmessage=e=>showFoods(e.data)
+    worker.onerror=()=>{worker.terminate();foodWorker=null;foodQuery=foodIndex(showFoods);lookupFoods()}
+    foodQuery=m=>worker.postMessage(m)
+  }catch{foodQuery=foodIndex(showFoods)}
+}
+// Start loading the food files when the Log sheet opens, so results are warm by the
+// time the first word is typed.
+function warmFoods(){if(!foodQuery&&typeof fetch==='function')startFoods()}
+const skeleton=n=>'<div class="skeletons" aria-hidden="true">'+'<i></i>'.repeat(n)+'</div>'
 function lookupFoods(relatedLimit=10){
   const seq=++foodSeq
   clearTimeout(foodDelay)
@@ -43,21 +87,16 @@ function lookupFoods(relatedLimit=10){
   const q=foodAmount().text
   const job={seq,q,relatedLimit,relatedQuery:S.directOnly?'':menuSearch(q).relatedQuery,filter:foodFilter,limit:foodLimit}
   foodDelay=setTimeout(()=>{
-    if(!foodQuery){
-      try{
-        const worker=new Worker('foodindex.js')
-        worker.onmessage=e=>showFoods(e.data)
-        worker.onerror=()=>{worker.terminate();foodQuery=foodIndex(showFoods);lookupFoods()}
-        foodQuery=m=>worker.postMessage(m)
-      }catch{foodQuery=foodIndex(showFoods)}
-    }
+    if(!foodQuery)startFoods()
     foodQuery(job)
   },100)
 }
 function showFoods({seq,total,rows,related=[],relatedTotal=0,ready,unavailable}){
-  if(seq!==foodSeq||!$('#database'))return
+  if(seq!==foodSeq)return
+  if($('#partResults'))return $('#partResults').receive?.({seq,total,rows,ready,unavailable})
+  if(!$('#database'))return
   const combined=rows.concat(related)
-  dbResults=combined.map(usdaFood)
+  dbResults=combined.map(r=>usdaFood(r))
   if(total&&ready===2&&!$('#estimateOption'))$('#database').insertAdjacentHTML('afterbegin','<div id="estimateOption">'+B(icon('meal')+'Estimate from ingredients','estimateMeal()','textButton')+B('Use ChatGPT','chatEstimate()','textButton')+'</div>')
   if(!total)$('#estimateOption')?.remove()
   $('#foodCount').textContent=total?total.toLocaleString()+' results':''

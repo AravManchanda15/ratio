@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Owner-side client only. Never include this file or its key in dist/.
 'use strict'
+if (require.main === module && (process.env.HTTPS_PROXY || process.env.https_proxy)) require('node:http').setGlobalProxyFromEnv?.()
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')

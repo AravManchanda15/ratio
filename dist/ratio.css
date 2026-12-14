@@ -260,3 +260,48 @@ dialog textarea{width:100%;padding:12px;border:1px solid var(--line);border-radi
 #cloudPanel [data-cloud-status]{color:var(--a);font-weight:650}
 #cloudPanel p{line-height:1.5;overflow-wrap:anywhere}
 #cloudPanel button{margin:5px 0}
+
+/* Ingredient edits sit above the intact dish draft. */
+#dishBuilder{margin:10px 0 14px}
+#addIngredient,.buildOrder{display:flex;width:100%;align-items:center;justify-content:flex-start;gap:9px;min-height:46px;padding:0 14px;color:var(--a);background:#95f5ca0d;border:1px solid #95f5ca26}
+#addIngredient small{margin-left:auto;font-weight:500}
+.buildOrder{padding:14px;text-align:left;margin:12px 0}
+.buildOrder span{flex:1;min-width:0;overflow-wrap:anywhere}
+.buildOrder small,.partChoice small,.dishLine small{display:block;font-size:12px;font-weight:500;margin-top:4px}
+.dishLine{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-bottom:1px solid #ffffff0f;margin-bottom:6px}
+.dishLine button,.partChoice{background:none;text-align:left;justify-content:flex-start;display:block;overflow-wrap:anywhere;padding:10px 4px}
+.dishLine button:last-child{display:grid;place-items:center;color:var(--dim)}
+dialog:has(.ingredientLayer)>:not(.ingredientLayer){display:none}
+.ingredientLayer{display:flex;flex-direction:column;max-height:inherit;min-height:0;overflow:hidden;background:#161a1c}
+.ingredientLayer>header,.ingredientLayer>footer{flex:none;padding:12px 18px}
+.ingredientLayer>header{justify-content:space-between;padding:10px}
+.ingredientLayer>header button{background:none}
+.ingredientLayer>footer{border-top:1px solid #ffffff0e;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.ingredientLayer .sheetBody{min-height:0;overflow:auto;padding:0 20px 16px;overscroll-behavior:contain}
+.ingredientLayer h2{font-size:22px;line-height:1.22;overflow-wrap:anywhere;margin:4px 0}
+.ingredientLayer h3{font-size:14px;color:var(--dim);margin:18px 0 6px}
+.partSource{font-size:13px;color:var(--dim)}
+#partQuery{font-size:16px;margin:0 0 10px;width:100%;box-sizing:border-box}
+#partFilters,.partToggle,.partPresets{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#partFilters button{font-size:13px;flex:none;padding:0 12px;border-radius:24px}
+#partFilters button[aria-pressed=true],.partToggle button[aria-pressed=true]{color:var(--a);background:#95f5ca18}
+.partChoice{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;border-radius:0;border-bottom:1px solid #ffffff10;min-height:60px;font-size:14px}
+.partChoice span:last-child{flex:none;text-align:right;font-variant-numeric:tabular-nums}
+#partManual,#partSwap{margin-top:16px}
+#partResults{font-size:14px;color:var(--dim);margin:12px 0}
+.partToggle{margin:16px 0;background:#0d1112;border-radius:15px;padding:4px}
+.partToggle button,.partPresets button{font-size:14px;flex:1;min-height:44px}
+.partToggle button{background:none;color:var(--dim)}
+#partFields:has(#partQty){display:grid;grid-template-columns:minmax(70px,1fr) minmax(0,2fr);gap:10px;margin-bottom:10px}
+#partFields label{min-width:0}
+#partFields :is(input,select){width:100%;min-width:0;font-size:16px;margin-top:6px}
+#partMacros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;gap:4px;color:var(--dim);font-size:12px}
+#partMacros strong{display:block;margin-top:5px;font-size:14px;color:#ebf1f1;overflow-wrap:anywhere}
+#partImpact{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;margin-bottom:12px}
+#partImpact span{white-space:nowrap}
+#omitNote{color:#ffd275;font-size:13px}
+@media(prefers-reduced-motion:no-preference){body:not(.still) :is(.ingredientLayer,.dishLine){animation:rise .16s ease-out}}
+.ingredientLayer .sheetBody{flex:1 1 auto}
+dialog:has(.ingredientLayer){height:min(92dvh,calc(var(--vh,100dvh) - 14px))}
+.ingredientLayer{height:100%;flex:1}
+.partChoice{color:#f1f5f4}

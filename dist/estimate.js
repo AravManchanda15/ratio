@@ -63,7 +63,7 @@ function suggestParts(text){
 }
 let recipe,ingredientData
 async function estimateMeal(item=null){
-  const text=item?.n||query
+  const text=item?.base?.n||item?.n||query
   const pairs=item?.parts||suggestParts(text)
   sheet('Estimate','<p>Loading ingredients…</p>')
   const body=$('.sheetBody')
@@ -114,7 +114,7 @@ function sumIngredients(){
 function reviewEstimate(){
   const [c,p,h,f]=sumIngredients().map(n=>n==null?null:+n.toFixed(2))
   const y={...recipe.item,n:recipe.text,c,p,h,f,s:recipe.item?.s||1,u:'meal',src:'Estimate · USDA ingredients',parts:recipe.parts,estimated:true}
-  if(y.extra){
+  if(y.extra||y.adjustments?.length){
     y.n=recipe.item.base.n
     y.base={n:y.n,c,p,h,f}
   }

@@ -257,7 +257,7 @@ function find(){
   const useDB=needle.length>=2&&typeof fetch==='function'&&!extraRequest(query).request
   const db=useDB?databaseHTML():''
   const alternatives=relatedMenus(result)
-  out.innerHTML=savedHTML+commonHTML+chipotle+(priority?html+alternatives+db:db+html+alternatives)+
+  out.innerHTML=customOrder(query)+savedHTML+commonHTML+chipotle+(priority?html+alternatives+db:db+html+alternatives)+
     (!useDB&&!all.length&&!saved.length&&!common.length?'<section><strong>No local match</strong><p>Try a shorter name or enter the numbers from the restaurant’s guide.</p>'+B('Estimate from ingredients','estimateMeal()','wide primary')+B('Enter nutrition','edit({n:query})','wide')+'</section>':'')+
     '<div class="more">'+B('Search packaged foods','online()','wide')+'<small>Sends your search to Open Food Facts. Check the label before logging.</small></div>'
   const groups=Array.from(out.querySelectorAll('.relatedMenus'))
