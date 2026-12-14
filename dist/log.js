@@ -165,10 +165,11 @@ function tabContent(){
       '<p class="hint">Save a meal from your diary with the bookmark next to its name.</p>')
   }
   const freq=frequents(),inFreq=new Set(freq.map(foodKey)),rec=recents(12+freq.length).filter(x=>!inFreq.has(foodKey(x))).slice(0,12)
+  const starters=freq.length?'':'<h3>USDA staples</h3><div class="list">'+stapleFoods().filter(x=>!rec.some(r=>r.fdc===x.fdc)).slice(0,4).map(x=>row(x,true)).join('')+'</div>'
   const restaurants='<h3>Restaurant menus</h3><small>'+menuSummary()+' · 87,070 USDA foods</small><div class="rail">'+brands.map((b,i)=>B(esc(b)+'<small>'+(menus[b].archive?'Estimate · Archive':menus[b].rows.length+' items · Official')+'</small>','brandSearch('+i+')','brand')).join('')+'</div>'+
     '<div class="example">'+B(icon('bolt',15)+'Try “Crispy Rice Bowl double chicken”','tryExtra()','textButton')+'</div>'
   return (freq.length?'<h3>Frequent</h3><div class="list">'+freq.map(x=>row(x,true)).join('')+'</div>':'')+
-    (rec.length?'<h3>Recent</h3><div class="list">'+rec.map(x=>row(x,true)).join('')+'</div>':freq.length?'':blank('clock','Your recent foods land here','Search above or use Quick add. Next time it’s one tap.'))+restaurants
+    (rec.length?'<h3>Recent</h3><div class="list">'+rec.map(x=>row(x,true)).join('')+'</div>':freq.length?'':blank('clock','Your recent foods land here','Search above or use Quick add. Next time it’s one tap.'))+starters+restaurants
 }
 // Log yesterday's meal (or the whole day) into the sheet's destination.
 function copyMealTo(i){

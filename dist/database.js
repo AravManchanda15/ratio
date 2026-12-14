@@ -23,11 +23,10 @@ function foodAmount(){
   return {text:m[2],n:qty,unit:m[1]?.toLowerCase()}
 }
 // Generic rows list their default portion first (tools/foods_postprocess.py picks it).
-function usdaFood(r){
+function usdaFood(r,amount=foodAmount()){
   const [name,brand,c,p,h,f,id,size]=r
   const options=brand?(size?[[size>=5&&r[8]==='ml'?'Label serving ('+fmt(size)+' mL)':'Label serving',size]]:[]):size
   const measures=[...options.filter(([name,g])=>g!==100),['100 g',100],['Grams',1],['Ounces',28.3495]]
-  const amount=foodAmount()
   let measure=id===2709458?measures.length-3:0,qty=amount.n||1
   if(amount.unit){
     const u=amount.unit,find=re=>measures.findIndex(([l])=>re.test(l))
@@ -94,7 +93,7 @@ function lookupFoods(relatedLimit=10){
 function showFoods({seq,total,rows,related=[],relatedTotal=0,ready,unavailable}){
   if(seq!==foodSeq||!$('#database'))return
   const combined=rows.concat(related)
-  dbResults=combined.map(usdaFood)
+  dbResults=combined.map(r=>usdaFood(r))
   if(total&&ready===2&&!$('#estimateOption'))$('#database').insertAdjacentHTML('beforeend','<div id="estimateOption"><small>Not quite it?</small>'+B(icon('meal')+'Estimate from ingredients','estimateMeal()','textButton')+B('Use ChatGPT','chatEstimate()','textButton')+'</div>')
   if(!total)$('#estimateOption')?.remove()
   $('#foodCount').textContent=total?total.toLocaleString()+' results':''

@@ -221,9 +221,11 @@ function find(){
   pool=[]
   $('#packaged').innerHTML=''
   const saved=S.saved.filter(x=>!query||matches(keywords(x.n),needle))
-  const common=foods.filter(x=>!query||matches(keywords(x.n),needle))
+  const known=new Set(saved.map(foodKey))
+  const frequent=query?frequents(Infinity).filter(x=>!known.has(foodKey(x))&&matches(keywords(x.n),needle)).slice(0,5):[]
+  const common=frequent.length?frequent:query&&needle.length>=2?stapleFoods().filter(x=>!known.has(foodKey(x))&&matches(keywords(x.n),needle)).slice(0,3):[]
   const savedHTML=saved.length?'<h3>Saved</h3><div class="list">'+saved.map(x=>row({...x},true)).join('')+'</div>':''
-  const commonHTML=common.length?'<h3>Common foods</h3><div class="list">'+common.map(x=>row({...x},true)).join('')+'</div>':''
+  const commonHTML=common.length?'<h3>'+(frequent.length?'Frequent':'USDA staples')+'</h3><div class="list">'+common.map(x=>row({...x},true)).join('')+'</div>':''
   const tabs=$('.tabs')
   if(tabs)tabs.hidden=!!query
   $('#loadbar')?.classList.toggle('on',false)

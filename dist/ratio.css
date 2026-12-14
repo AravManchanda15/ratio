@@ -488,3 +488,13 @@ main .setting summary{min-height:52px;font-size:15px}
 .notifyDays [aria-pressed=true]{background:#95f5ca20;color:var(--a)}
 #notifyStatus{color:var(--a)}
 #reminder{position:sticky;top:env(safe-area-inset-top);background:#20302d;display:flex;align-items:center;justify-content:space-between;padding:2px 6px 2px 12px;border:1px solid var(--line);border-radius:16px;z-index:3}
+
+.proteinChip,.proteinDest{display:flex;align-items:center;gap:12px}
+.proteinChip{width:100%;padding:10px 14px;margin-top:12px;color:var(--a);background:color-mix(in srgb,var(--a) 8%,transparent);text-align:left;font-size:14px}
+.proteinChip span,.proteinPick>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.proteinChip small,.proteinPick small{display:block;font-size:12px;margin-top:3px;font-weight:500}
+.proteinPick{padding-block:14px;font-size:15px}
+.proteinPick b{color:var(--a);font-size:14px;letter-spacing:0}
+.proteinPick .projection{text-align:right;white-space:nowrap}
+.proteinDest{justify-content:space-between}
+.proteinDest select{width:auto;min-width:50%}
