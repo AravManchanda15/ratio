@@ -12,6 +12,18 @@ module.exports=async(req,res)=>{
  if(!/^[a-f0-9]{64}$/.test(token)||typeof token!=='string')return fail(400)
  const id=hash(token)
  try{
+   if(action==='check'&&token===process.env.LUNCH_CHECK_KEY){
+     const version=randomUUID()
+     await write(id,{probe:true,version})
+     await deps.queue.send('ratio-lunch',{id,version},{delaySeconds:5,retentionSeconds:300})
+     return res.json({ok:true})
+   }
+   if(action==='result'&&token===process.env.LUNCH_CHECK_KEY){
+     const record=await read(id)
+     if(!record?.received)return fail(409)
+     await remove(id)
+     return res.json({ok:true})
+   }
    if(action==='off'){await remove(id);return res.json({ok:true})}
    if(typeof done!=='string'||(done&&!/^\d{4}-\d{2}-\d{2}$/.test(done)))return fail(400)
    if(action==='sync'){
