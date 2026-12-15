@@ -80,7 +80,7 @@ function summaryFor(plan,a){
     const note=when<0?(a.length?(deficit<0?'Surplus '+fmt(-deficit):'Deficit '+fmt(deficit))+' kcal':'Nothing logged'):
       when>0?'Planned deficit '+fmt(plan.gap)+' kcal':
       c<=target?'On pace · '+fmt(plan.gap)+' kcal deficit if you stop at target':(deficit<0?'Projected surplus '+fmt(-deficit):'Projected deficit '+fmt(deficit))+' kcal'
-    line='<div class="goalLine">'+B(icon('settings',16)+'Burn '+plan.burn+' kcal','planEditor(1)','textButton')+'<small>'+note+'</small></div>'
+    line='<div class="goalLine">'+B(icon('settings',16)+'Maintenance '+fmt(plan.burn)+' · Deficit goal '+fmt(plan.gap)+' kcal','planEditor(1)','textButton')+'<small>'+note+'</small></div>'
   }else{
     second=cell('cal','Calories',fmt(c),k?fmt(Math.abs(k-c))+(c>k?' over':' left'):'kcal eaten',bar(k?c/k:null,k&&c>k),'#b6a5ff')
   }
